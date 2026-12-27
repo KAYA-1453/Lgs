@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Taha LGS Veli Yönetim Paneli (Groq Otomatik + Gemini)</title>
+  <title>Taha LGS Veli Yönetim Paneli (OpenRouter + Groq + Gemini Failover)</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -13,6 +13,7 @@
       --primary: #2563eb;
       --ai: #7c3aed;
       --groq: #ea580c;
+      --or: #0d9488;
       --success: #16a34a;
       --danger: #dc2626;
       --warn: #d97706;
@@ -39,8 +40,8 @@
       padding: 20px;
       margin-bottom: 20px;
     }
+    .card.or-card { border-left: 4px solid var(--or); }
     .card.ai-card { border-left: 4px solid var(--ai); }
-    .card.groq-card { border-left: 4px solid var(--groq); }
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -77,8 +78,7 @@
       font-size: 0.9rem;
       transition: 0.15s;
     }
-    button.ai-btn { background: var(--groq); width: 100%; justify-content: center; margin-top: 8px; }
-    button.ai-btn.gemini-mode { background: var(--ai); }
+    button.ai-btn { background: var(--or); width: 100%; justify-content: center; margin-top: 8px; }
     button.ai-btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-back {
       background: var(--card);
@@ -89,25 +89,36 @@
     button:hover, .btn-back:hover { opacity: 0.92; }
     .msg { margin-top: 10px; font-size: 0.88rem; font-weight: 600; line-height: 1.5; }
     .info-box {
-      background: rgba(124, 58, 237, 0.08);
-      border: 1px solid rgba(124, 58, 237, 0.25);
+      background: rgba(13, 148, 136, 0.08);
+      border: 1px solid rgba(13, 148, 136, 0.28);
       border-radius: 8px;
       padding: 10px 12px;
       font-size: 0.83rem;
       color: var(--text);
       margin-bottom: 12px;
-      display: none;
       line-height: 1.45;
     }
-    .model-row { display: flex; gap: 6px; align-items: center; }
-    .model-row select { flex: 1; }
+    .api-row { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
+    .api-row > div { flex: 1; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
     th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; }
     .badge-ok { color: var(--success); font-weight: 700; }
     .badge-err { color: var(--danger); font-weight: 700; }
-    .api-row { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
-    .api-row > div { flex: 1; }
+    .chain-log {
+      margin-top: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      max-height: 140px;
+      overflow-y: auto;
+      display: none;
+      white-space: pre-wrap;
+    }
   </style>
 </head>
 <body>
@@ -120,55 +131,52 @@
       <a href="index.html" class="btn-back">← Öğrenci Paneline Dön</a>
     </header>
 
-    <!-- 1. API ANAHTARLARI -->
-    <div class="card groq-card">
-      <h2>1. API Anahtarları (Tek Seferlik Ayar)</h2>
+    <!-- 1. 3'LÜ API ANAHTAR HAVUZU -->
+    <div class="card or-card">
+      <h2>1. 3'lü Ücretsiz API Anahtar Havuzu (Tek Seferlik Ayar)</h2>
       <p style="font-size:0.84rem; color:var(--muted); margin:0 0 12px;">
-        Anahtarlarınız sadece bu tarayıcıda (<code>localStorage</code>) saklanır, GitHub'a veya Firebase'e gönderilmez.
+        Anahtarlarınız sadece bu tarayıcıda (<code>localStorage</code>) saklanır. En az birini kaydetmeniz yeterlidir; kayıtlı olanların tamamı <strong>otomatik yedekli (failover)</strong> çalışır.
       </p>
 
       <div class="api-row">
         <div>
-          <label for="groq-key-input">⚡ Groq API Key (Önerilen - Ücretsiz &amp; Çok Hızlı)</label>
+          <label for="or-key-input">🌐 OpenRouter API Key (Öncelik 1 - Ücretsiz <code>:free</code> Modeller)</label>
+          <input type="password" id="or-key-input" placeholder="sk-or-v1-...">
+        </div>
+        <button id="save-or-btn" style="background:var(--or);">Kaydet</button>
+      </div>
+      <div class="msg" id="or-key-msg" style="margin-top:0; margin-bottom:12px;"></div>
+
+      <div class="api-row">
+        <div>
+          <label for="groq-key-input">⚡ Groq API Key (Öncelik 2 - Çok Hızlı)</label>
           <input type="password" id="groq-key-input" placeholder="gsk_...">
         </div>
         <button id="save-groq-btn" style="background:var(--groq);">Kaydet</button>
       </div>
-      <div class="msg" id="groq-key-msg" style="margin-top:0; margin-bottom:14px;"></div>
+      <div class="msg" id="groq-key-msg" style="margin-top:0; margin-bottom:12px;"></div>
 
       <div class="api-row">
         <div>
-          <label for="api-key-input">Gemini API Key (İsteğe Bağlı / Yedek)</label>
-          <input type="password" id="api-key-input" placeholder="AIzaSy...">
+          <label for="gemini-key-input">✨ Gemini API Key (Öncelik 3 - Yedek)</label>
+          <input type="password" id="gemini-key-input" placeholder="AIzaSy...">
         </div>
-        <button id="save-key-btn" style="background:var(--ai);">Kaydet</button>
+        <button id="save-gemini-btn" style="background:var(--ai);">Kaydet</button>
       </div>
-      <div class="msg" id="key-msg" style="margin-top:0;"></div>
+      <div class="msg" id="gemini-key-msg" style="margin-top:0;"></div>
     </div>
 
-    <!-- 2. TEK TIKLA AI SORU ÜRETİMİ -->
+    <!-- 2. OTOMATİK GEÇİŞLİ (FAILOVER) SORU ÜRETİMİ -->
     <div class="card ai-card">
-      <h2>2. ✨ Tek Tıkla LGS Soru / Genel Deneme Üret ve Firebase'e Ekle</h2>
-      <p style="font-size:0.84rem; color:var(--muted); margin:0 0 12px;">
-        Groq seçiliyken hesabınızda gerçekten açık olan tüm aktif modeller otomatik çekilir. Seçtiğiniz günün mevcut sorularını silmeden <strong>üzerine yeni testler ekler</strong>.
-      </p>
+      <h2>2. 🚀 Otomatik Geçişli (Failover) LGS Soru &amp; Deneme Üretimi</h2>
+      <div class="info-box">
+        <strong>Otomatik Koruma Nasıl Çalışır?</strong><br>
+        • Büyük testleri token (<code>TPM</code>) sınırına takılmamak için arka planda <strong>5'er soruluk küçük paketlere</strong> böler.<br>
+        • Herhangi bir sağlayıcı <strong>429</strong>, <strong>503</strong> veya <strong>404</strong> hatası verirse hiç durmadan sıradakine geçer: <strong>OpenRouter → Groq → Gemini</strong>.<br>
+        • Seçtiğiniz günün mevcut sorularını silmeden <strong>üzerine yeni testler ekler</strong>.
+      </div>
 
       <div class="grid-2">
-        <div>
-          <label for="ai-provider">Yapay Zeka Sağlayıcısı</label>
-          <select id="ai-provider">
-            <option value="groq" selected>⚡ Groq (Ücretsiz &amp; Çok Hızlı)</option>
-            <option value="gemini">✨ Google Gemini</option>
-          </select>
-        </div>
-        <div>
-          <label for="ai-model">Model (Otomatik Güncel)</label>
-          <div class="model-row">
-            <select id="ai-model"></select>
-            <button id="refresh-models-btn" class="btn-sm" title="Aktif modelleri yeniden çek" style="background:var(--card); color:var(--text); border:1px solid var(--border); padding:9px 10px;">↻</button>
-          </div>
-          <div id="model-status" style="font-size:0.75rem; color:var(--muted); margin-top:4px;"></div>
-        </div>
         <div>
           <label for="ai-date">Tarih</label>
           <input type="date" id="ai-date">
@@ -187,12 +195,12 @@
           </select>
         </div>
         <div id="count-wrap">
-          <label for="ai-count">Soru Sayısı (Tek Seferde)</label>
+          <label for="ai-count">Soru Sayısı</label>
           <select id="ai-count">
-            <option value="5">5 Soru (Hızlı)</option>
-            <option value="10">10 Soru</option>
-            <option value="15">15 Soru</option>
-            <option value="20" selected>20 Soru (Tam Test)</option>
+            <option value="5">5 Soru (Tek Paket)</option>
+            <option value="10">10 Soru (5+5)</option>
+            <option value="15">15 Soru (5+5+5)</option>
+            <option value="20" selected>20 Soru (4x5 Tam Test)</option>
           </select>
         </div>
         <div>
@@ -201,15 +209,9 @@
         </div>
       </div>
 
-      <div class="info-box" id="deneme-info">
-        <strong>🏆 Gerçek LGS Genel Deneme Dağılımı (Toplam 90 Soru):</strong><br>
-        • Sözel Bölüm: Türkçe (20) + İnkılap Tarihi (10) + Din Kültürü (10) + İngilizce (10) = <strong>50 Soru</strong><br>
-        • Sayısal Bölüm: Matematik (20) + Fen Bilimleri (20) = <strong>40 Soru</strong><br>
-        <em>Tüm sorular öğrenci panelinde <strong>"LGS Denemesi"</strong> altında toplanır. Groq seçiliyse dersler arasında 3 sn, Gemini seçiliyse 15 sn beklenir.</em>
-      </div>
-
-      <button id="ai-generate-btn" class="ai-btn">⚡ Groq ile Soru Üret ve Firebase'e Ekle</button>
+      <button id="ai-generate-btn" class="ai-btn">🚀 Otomatik Havuz ile Üret ve Firebase'e Ekle</button>
       <div class="msg" id="ai-msg"></div>
+      <div class="chain-log" id="chain-log"></div>
     </div>
 
     <!-- 3. ÖĞRENCİ ÇÖZÜM ÖZETİ -->
@@ -237,9 +239,6 @@
     <!-- 4. MANUEL JSON YÜKLEME (YEDEK) -->
     <div class="card">
       <h2>4. Manuel JSON Soru Paketi Yükle (Yedek)</h2>
-      <p style="font-size:0.84rem; color:var(--muted); margin:0 0 8px;">
-        İsterseniz hazır bir JSON paketini buraya yapıştırıp doğrudan yükleyebilirsiniz.
-      </p>
       <textarea id="json-input" placeholder='{ "2026-12-27": { "baslik": "...", "sorular": [...] } }'></textarea>
       <button id="upload-btn" style="margin-top:10px;">🚀 JSON'u Firebase'e Yükle</button>
       <div class="msg" id="upload-msg"></div>
@@ -248,22 +247,9 @@
 
   <script>
     const DB_URL = "https://taha-lgs-default-rtdb.europe-west1.firebasedatabase.app";
+    const OR_KEY_STORAGE = "taha_lgs_openrouter_api_key";
     const GROQ_KEY_STORAGE = "taha_lgs_groq_api_key";
     const GEMINI_KEY_STORAGE = "taha_lgs_gemini_api_key";
-
-    // Yedek (Fallback) modeller — API anahtarı henüz girilmemişse veya liste çekilemezse kullanılır
-    const FALLBACK_MODELS = {
-      groq: [
-        { value: "openai/gpt-oss-120b", label: "openai/gpt-oss-120b (En Kaliteli / Önerilen)" },
-        { value: "openai/gpt-oss-20b", label: "openai/gpt-oss-20b (Ultra Hızlı)" },
-        { value: "qwen/qwen3.8-27b", label: "qwen/qwen3.8-27b (Alternatif)" }
-      ],
-      gemini: [
-        { value: "gemini-flash-latest", label: "Gemini Flash (Otomatik / En Güncel)" },
-        { value: "gemini-pro-latest", label: "Gemini Pro (Otomatik / En Güçlü)" },
-        { value: "gemini-2.0-flash", label: "Gemini 2.0 Flash" }
-      ]
-    };
 
     const LGS_DENEME_PLAN = [
       { altDers: "Türkçe", count: 20 },
@@ -274,166 +260,68 @@
       { altDers: "Fen Bilimleri", count: 20 }
     ];
 
-    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    const logEl = document.getElementById('chain-log');
 
-    async function countdownWait(seconds, msgEl, prefix) {
-      msgEl.style.color = 'var(--warn)';
-      for (let s = seconds; s > 0; s--) {
-        msgEl.textContent = `${prefix} (${s} sn sonra devam edilecek...)`;
-        await sleep(1000);
-      }
-      msgEl.style.color = 'var(--muted)';
+    function addLog(text) {
+      logEl.style.display = 'block';
+      const time = new Date().toLocaleTimeString('tr-TR');
+      logEl.textContent += `[${time}] ${text}\n`;
+      logEl.scrollTop = logEl.scrollHeight;
     }
 
-    // Başlangıç Değerleri
+    // Başlangıç
     document.getElementById('ai-date').value = new Date().toISOString().split('T')[0];
 
-    const savedGroq = localStorage.getItem(GROQ_KEY_STORAGE) || "";
-    if (savedGroq) {
-      document.getElementById('groq-key-input').value = savedGroq;
-      document.getElementById('groq-key-msg').style.color = 'var(--success)';
-      document.getElementById('groq-key-msg').textContent = 'Groq API anahtarı kayıtlı.';
+    function initKeyUI(storageKey, inputId, msgId, label) {
+      const val = localStorage.getItem(storageKey) || "";
+      if (val) {
+        document.getElementById(inputId).value = val;
+        const m = document.getElementById(msgId);
+        m.style.color = 'var(--success)';
+        m.textContent = `✓ ${label} kayıtlı.`;
+      }
     }
-    const savedGemini = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
-    if (savedGemini) {
-      document.getElementById('api-key-input').value = savedGemini;
-      document.getElementById('key-msg').style.color = 'var(--success)';
-      document.getElementById('key-msg').textContent = 'Gemini API anahtarı kayıtlı.';
-    }
+    initKeyUI(OR_KEY_STORAGE, 'or-key-input', 'or-key-msg', 'OpenRouter anahtarı');
+    initKeyUI(GROQ_KEY_STORAGE, 'groq-key-input', 'groq-key-msg', 'Groq anahtarı');
+    initKeyUI(GEMINI_KEY_STORAGE, 'gemini-key-input', 'gemini-key-msg', 'Gemini anahtarı');
 
-    // Sağlayıcı & Model & Ders UI Elementleri
-    const providerSelect = document.getElementById('ai-provider');
-    const modelSelect = document.getElementById('ai-model');
-    const modelStatus = document.getElementById('model-status');
+    function bindSaveKey(btnId, inputId, storageKey, msgId, label) {
+      document.getElementById(btnId).onclick = () => {
+        const val = document.getElementById(inputId).value.trim();
+        const m = document.getElementById(msgId);
+        if (!val) {
+          localStorage.removeItem(storageKey);
+          m.style.color = 'var(--muted)';
+          m.textContent = `${label} silindi.`;
+          return;
+        }
+        localStorage.setItem(storageKey, val);
+        m.style.color = 'var(--success)';
+        m.textContent = `✓ ${label} kaydedildi!`;
+      };
+    }
+    bindSaveKey('save-or-btn', 'or-key-input', OR_KEY_STORAGE, 'or-key-msg', 'OpenRouter anahtarı');
+    bindSaveKey('save-groq-btn', 'groq-key-input', GROQ_KEY_STORAGE, 'groq-key-msg', 'Groq anahtarı');
+    bindSaveKey('save-gemini-btn', 'gemini-key-input', GEMINI_KEY_STORAGE, 'gemini-key-msg', 'Gemini anahtarı');
+
     const dersSelect = document.getElementById('ai-ders');
     const countWrap = document.getElementById('count-wrap');
-    const denemeInfo = document.getElementById('deneme-info');
     const genBtn = document.getElementById('ai-generate-btn');
-
-    // Groq hesabındaki aktif ve soru üretimine uygun tüm modelleri otomatik çek
-    async function fetchGroqActiveModels(apiKey) {
-      const res = await fetch("https://api.groq.com/openai/v1/models", {
-        headers: { "Authorization": `Bearer ${apiKey}` }
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      const all = Array.isArray(json.data) ? json.data : [];
-
-      // Ses (whisper), güvenlik filtresi (guard/safeguard), orpheus (TTS) gibi metin/soru üretmeyen modelleri ele
-      const excludedPatterns = ["whisper", "guard", "safeguard", "orpheus", "tts", "audio", "moderation", "embed"];
-      const filtered = all
-        .filter(m => m && m.id && m.active !== false)
-        .filter(m => !excludedPatterns.some(pat => m.id.toLowerCase().includes(pat)))
-        .map(m => m.id)
-        .sort((a, b) => {
-          // gpt-oss-120b ve gpt-oss-20b varsa en üste al
-          const priority = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"];
-          const ia = priority.indexOf(a);
-          const ib = priority.indexOf(b);
-          if (ia !== -1 && ib !== -1) return ia - ib;
-          if (ia !== -1) return -1;
-          if (ib !== -1) return 1;
-          return a.localeCompare(b);
-        });
-
-      return filtered.map(id => ({ value: id, label: id }));
-    }
-
-    async function populateModels() {
-      const p = providerSelect.value;
-      genBtn.classList.toggle('gemini-mode', p === 'gemini');
-      updateModeUI();
-
-      if (p === 'gemini') {
-        modelSelect.innerHTML = FALLBACK_MODELS.gemini
-          .map(m => `<option value="${m.value}">${m.label}</option>`)
-          .join('');
-        modelStatus.textContent = "Gemini otomatik güncel modeller";
-        return;
-      }
-
-      const groqKey = localStorage.getItem(GROQ_KEY_STORAGE) || document.getElementById('groq-key-input').value.trim();
-      if (!groqKey) {
-        modelSelect.innerHTML = FALLBACK_MODELS.groq
-          .map(m => `<option value="${m.value}">${m.label}</option>`)
-          .join('');
-        modelStatus.style.color = "var(--muted)";
-        modelStatus.textContent = "Groq anahtarı kaydedilince hesabınızdaki tüm aktif modeller otomatik çekilir.";
-        return;
-      }
-
-      modelStatus.style.color = "var(--muted)";
-      modelStatus.textContent = "Aktif modeller Groq'tan çekiliyor...";
-      try {
-        const models = await fetchGroqActiveModels(groqKey);
-        if (models.length === 0) throw new Error("Uygun model bulunamadı");
-        modelSelect.innerHTML = models
-          .map(m => `<option value="${m.value}">${m.label}</option>`)
-          .join('');
-        modelStatus.style.color = "var(--success)";
-        modelStatus.textContent = `✓ Hesabınızda açık ${models.length} aktif model yüklendi.`;
-      } catch (err) {
-        modelSelect.innerHTML = FALLBACK_MODELS.groq
-          .map(m => `<option value="${m.value}">${m.label}</option>`)
-          .join('');
-        modelStatus.style.color = "var(--warn)";
-        modelStatus.textContent = `Otomatik liste alınamadı (${err.message}), yedek liste gösteriliyor.`;
-      }
-    }
-
-    function updateModeUI() {
+    dersSelect.onchange = () => {
       const isDeneme = dersSelect.value === 'LGS_DENEME';
-      const pLabel = providerSelect.value === 'groq' ? '⚡ Groq' : '✨ Gemini';
       countWrap.style.display = isDeneme ? 'none' : 'block';
-      denemeInfo.style.display = isDeneme ? 'block' : 'none';
       genBtn.textContent = isDeneme
-        ? `🏆 ${pLabel} ile Gerçek LGS Genel Deneme Üret (90 Soru)`
-        : `${pLabel} ile Soru Üret ve Firebase'e Ekle`;
-    }
-
-    // Anahtar Kaydetme
-    document.getElementById('save-groq-btn').onclick = async () => {
-      const val = document.getElementById('groq-key-input').value.trim();
-      const msg = document.getElementById('groq-key-msg');
-      if (!val) {
-        localStorage.removeItem(GROQ_KEY_STORAGE);
-        msg.style.color = 'var(--muted)';
-        msg.textContent = 'Groq anahtarı silindi.';
-        populateModels();
-        return;
-      }
-      localStorage.setItem(GROQ_KEY_STORAGE, val);
-      msg.style.color = 'var(--success)';
-      msg.textContent = 'Groq API anahtarı kaydedildi! Aktif modeller güncelleniyor...';
-      if (providerSelect.value === 'groq') {
-        await populateModels();
-      }
+        ? "🏆 Otomatik Havuz ile Gerçek LGS Denemesi Üret (90 Soru)"
+        : "🚀 Otomatik Havuz ile Üret ve Firebase'e Ekle";
     };
-
-    document.getElementById('save-key-btn').onclick = () => {
-      const val = document.getElementById('api-key-input').value.trim();
-      const msg = document.getElementById('key-msg');
-      if (!val) {
-        localStorage.removeItem(GEMINI_KEY_STORAGE);
-        msg.style.color = 'var(--muted)';
-        msg.textContent = 'Gemini anahtarı silindi.';
-        return;
-      }
-      localStorage.setItem(GEMINI_KEY_STORAGE, val);
-      msg.style.color = 'var(--success)';
-      msg.textContent = 'Gemini API anahtarı kaydedildi!';
-    };
-
-    document.getElementById('refresh-models-btn').onclick = populateModels;
-    providerSelect.onchange = populateModels;
-    dersSelect.onchange = updateModeUI;
-    populateModels();
+    dersSelect.onchange();
 
     function buildPrompt(dersAdi, count, konu) {
       return `Sen 8. sınıf Türkiye LGS (Liselere Geçiş Sistemi) soru yazarısın.
 Ders: ${dersAdi}
 ${konu ? `Konu/Odak: ${konu}` : 'Konu: 8. sınıf LGS müfredatına uygun karma sorular.'}
-Soru sayısı: Tam olarak ${count} adet özgün, kaliteli, yeni nesil çoktan seçmeli (A, B, C, D) soru üret.
+Soru sayısı: Tam olarak ${count} adet özgün, yeni nesil çoktan seçmeli (A, B, C, D) soru üret.
 Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir açıklama veya markdown yazma:
 {
   "sorular": [
@@ -442,26 +330,56 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
       "soru": "Soru metni...",
       "secenekler": { "A": "...", "B": "...", "C": "...", "D": "..." },
       "dogruCevap": "A",
-      "aciklama": "Kısa ve anlaşılır çözüm açıklaması."
+      "aciklama": "Kısa çözüm açıklaması."
     }
   ]
 }`;
     }
 
-    function parseQuestions(rawText, dersAdi) {
-      const cleaned = rawText.replace(/```json|```/gi, '').trim();
+    function parseQuestions(rawText) {
+      let cleaned = (rawText || "").replace(/```json|```/gi, '').trim();
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace !== -1 && lastBrace !== -1) {
+        cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+      }
       const parsed = JSON.parse(cleaned);
       const list = Array.isArray(parsed) ? parsed : (parsed.sorular || []);
       if (!Array.isArray(list) || list.length === 0) {
-        throw new Error(`${dersAdi} için geçerli bir soru dizisi dönmedi.`);
+        throw new Error("Boş veya geçersiz soru dizisi");
       }
       return list;
     }
 
-    // Groq API Çağrısı
-    async function fetchFromGroq(apiKey, model, dersAdi, count, konu, msgEl, maxRetries = 4) {
+    async function callOpenRouter(apiKey, dersAdi, count, konu) {
       const prompt = buildPrompt(dersAdi, count, konu);
-      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`,
+          "HTTP-Referer": window.location.origin,
+          "X-Title": "Taha LGS Paneli"
+        },
+        body: JSON.stringify({
+          model: "openrouter/auto",
+          messages: [
+            { role: "system", content: "Sadece geçerli JSON üreten bir LGS soru yazarısın." },
+            { role: "user", content: prompt }
+          ],
+          temperature: 0.7
+        })
+      });
+      if (!res.ok) throw new Error(`OpenRouter HTTP ${res.status}`);
+      const data = await res.json();
+      return parseQuestions(data.choices?.[0]?.message?.content || "");
+    }
+
+    async function callGroq(apiKey, dersAdi, count, konu) {
+      const prompt = buildPrompt(dersAdi, count, konu);
+      const groqModels = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"];
+      let lastErr = null;
+      for (const model of groqModels) {
         const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
           headers: {
@@ -478,138 +396,128 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
             response_format: { type: "json_object" }
           })
         });
-
         if (res.ok) {
           const data = await res.json();
-          const rawText = data.choices?.[0]?.message?.content || "";
-          return parseQuestions(rawText, dersAdi);
+          return parseQuestions(data.choices?.[0]?.message?.content || "");
         }
-
-        if ((res.status === 429 || res.status === 503) && attempt < maxRetries) {
-          await countdownWait(10, msgEl, `⏳ Groq ${dersAdi} - Geçici sınır (${res.status}). Tekrar deneme ${attempt + 1}/${maxRetries}`);
-          continue;
-        }
-        const errText = await res.text();
-        throw new Error(`Groq API Hatası (${res.status}): ${errText.slice(0, 180)}`);
+        lastErr = new Error(`Groq (${model}) HTTP ${res.status}`);
       }
+      throw lastErr;
     }
 
-    // Gemini API Çağrısı
-    async function fetchFromGemini(apiKey, model, dersAdi, count, konu, msgEl, maxRetries = 4) {
+    async function callGemini(apiKey, dersAdi, count, konu) {
       const prompt = buildPrompt(dersAdi, count, konu);
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      for (let attempt = 1; attempt <= maxRetries; attempt++) {
-        const res = await fetch(apiUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.7,
-              responseMimeType: "application/json"
-            }
-          })
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-          return parseQuestions(rawText, dersAdi);
-        }
-
-        if ((res.status === 429 || res.status === 503) && attempt < maxRetries) {
-          await countdownWait(15, msgEl, `⏳ Gemini ${dersAdi} - Geçici sınır (${res.status}). Tekrar deneme ${attempt + 1}/${maxRetries}`);
-          continue;
-        }
-        const errText = await res.text();
-        throw new Error(`Gemini API Hatası (${res.status}): ${errText.slice(0, 180)}`);
-      }
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.7,
+            responseMimeType: "application/json"
+          }
+        })
+      });
+      if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+      const data = await res.json();
+      return parseQuestions(data.candidates?.[0]?.content?.parts?.[0]?.text || "");
     }
 
-    // AI ile Soru Üretme ve Firebase'e Ekleme
-    document.getElementById('ai-generate-btn').onclick = async () => {
-      const provider = providerSelect.value;
-      const apiKey = provider === 'groq'
-        ? (localStorage.getItem(GROQ_KEY_STORAGE) || document.getElementById('groq-key-input').value.trim())
-        : (localStorage.getItem(GEMINI_KEY_STORAGE) || document.getElementById('api-key-input').value.trim());
+    // Otomatik Failover Zinciri: OpenRouter -> Groq -> Gemini
+    async function fetchBatchWithFailover(dersAdi, count, konu, keys) {
+      const chain = [];
+      if (keys.openrouter) chain.push({ name: "OpenRouter", fn: () => callOpenRouter(keys.openrouter, dersAdi, count, konu) });
+      if (keys.groq) chain.push({ name: "Groq", fn: () => callGroq(keys.groq, dersAdi, count, konu) });
+      if (keys.gemini) chain.push({ name: "Gemini", fn: () => callGemini(keys.gemini, dersAdi, count, konu) });
+
+      for (let round = 1; round <= 2; round++) {
+        for (const p of chain) {
+          try {
+            addLog(`${dersAdi} (${count} soru) -> ${p.name} deneniyor...`);
+            const list = await p.fn();
+            addLog(`✓ ${p.name} başarılı (${list.length} soru).`);
+            return list;
+          } catch (err) {
+            addLog(`✗ ${p.name} başarısız: ${err.message} -> sıradakine geçiliyor...`);
+          }
+        }
+        if (round === 1) {
+          addLog("Tüm sağlayıcılar yoğun, 10 sn bekleyip 2. tur deneniyor...");
+          await sleep(10000);
+        }
+      }
+      throw new Error("Kayıtlı tüm API sağlayıcıları başarısız oldu. Lütfen biraz sonra tekrar deneyin.");
+    }
+
+    genBtn.onclick = async () => {
+      const keys = {
+        openrouter: localStorage.getItem(OR_KEY_STORAGE) || document.getElementById('or-key-input').value.trim(),
+        groq: localStorage.getItem(GROQ_KEY_STORAGE) || document.getElementById('groq-key-input').value.trim(),
+        gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || document.getElementById('gemini-key-input').value.trim()
+      };
 
       const msgEl = document.getElementById('ai-msg');
-      const btn = document.getElementById('ai-generate-btn');
+      logEl.textContent = "";
 
-      if (!apiKey) {
+      if (!keys.openrouter && !keys.groq && !keys.gemini) {
         msgEl.style.color = 'var(--danger)';
-        msgEl.textContent = provider === 'groq'
-          ? 'Lütfen önce yukarıdan Groq API anahtarınızı (gsk_...) girip kaydedin.'
-          : 'Lütfen önce yukarıdan Gemini API anahtarınızı girip kaydedin.';
+        msgEl.textContent = 'Lütfen yukarıdaki en az bir API anahtarını (OpenRouter, Groq veya Gemini) girip kaydedin.';
         return;
       }
 
       const dateStr = document.getElementById('ai-date').value;
       const ders = dersSelect.value;
-      const model = modelSelect.value;
       const konu = document.getElementById('ai-konu').value.trim();
-
       if (!dateStr) {
         msgEl.style.color = 'var(--danger)';
         msgEl.textContent = 'Lütfen bir tarih seçin.';
         return;
       }
 
-      const fetchFn = provider === 'groq' ? fetchFromGroq : fetchFromGemini;
-      const waitBetween = provider === 'groq' ? 3 : 15;
-
-      btn.disabled = true;
+      genBtn.disabled = true;
       msgEl.style.color = 'var(--muted)';
 
       try {
-        let allNewQuestions = [];
+        const plan = ders === 'LGS_DENEME'
+          ? LGS_DENEME_PLAN.map(s => ({ targetDers: "LGS Denemesi", altDers: s.altDers, count: s.count }))
+          : [{ targetDers: ders, altDers: ders, count: Number(document.getElementById('ai-count').value) }];
 
-        if (ders === 'LGS_DENEME') {
-          const ts = Date.now();
-          for (let i = 0; i < LGS_DENEME_PLAN.length; i++) {
-            const step = LGS_DENEME_PLAN[i];
-            msgEl.style.color = 'var(--muted)';
-            msgEl.textContent = `⏳ LGS Denemesi hazırlanıyor (${i + 1}/${LGS_DENEME_PLAN.length}): ${step.altDers} (${step.count} soru)...`;
-            const batch = await fetchFn(apiKey, model, step.altDers, step.count, konu, msgEl);
+        const allNew = [];
+        const ts = Date.now();
+        const CHUNK_SIZE = 5;
+
+        for (const item of plan) {
+          let remaining = item.count;
+          let part = 1;
+          while (remaining > 0) {
+            const take = Math.min(CHUNK_SIZE, remaining);
+            msgEl.textContent = `⏳ ${item.altDers} üretiliyor... (Kalan: ${remaining} soru)`;
+            const batch = await fetchBatchWithFailover(item.altDers, take, konu, keys);
             const prepared = batch.map((q, idx) => ({
-              id: `${dateStr.replace(/-/g, '')}_deneme_${ts}_${i + 1}_${idx + 1}`,
-              ders: "LGS Denemesi",
-              altDers: step.altDers,
+              id: `${dateStr.replace(/-/g, '')}_${ts}_${part}_${allNew.length + idx + 1}`,
+              ders: item.targetDers,
+              altDers: item.altDers,
               soru: q.soru,
               secenekler: q.secenekler,
               dogruCevap: q.dogruCevap,
               aciklama: q.aciklama || ""
             }));
-            allNewQuestions.push(...prepared);
-
-            if (i < LGS_DENEME_PLAN.length - 1) {
-              await countdownWait(waitBetween, msgEl, `✅ ${step.altDers} hazır (${i + 1}/${LGS_DENEME_PLAN.length}). Sıradaki ders için bekleniyor`);
-            }
+            allNew.push(...prepared);
+            remaining -= take;
+            part++;
+            if (remaining > 0) await sleep(1500);
           }
-        } else {
-          const count = Number(document.getElementById('ai-count').value);
-          msgEl.textContent = `${model} ile ${count} adet ${ders} sorusu üretiliyor...`;
-          const batch = await fetchFn(apiKey, model, ders, count, konu, msgEl);
-          const ts = Date.now();
-          allNewQuestions = batch.map((q, idx) => ({
-            id: `${dateStr.replace(/-/g, '')}_${ts}_${idx + 1}`,
-            ders: q.ders || ders,
-            soru: q.soru,
-            secenekler: q.secenekler,
-            dogruCevap: q.dogruCevap,
-            aciklama: q.aciklama || ""
-          }));
         }
 
-        msgEl.style.color = 'var(--muted)';
-        msgEl.textContent = `${allNewQuestions.length} soru üretildi, Firebase'e ekleniyor...`;
+        msgEl.textContent = `${allNew.length} soru üretildi, Firebase'e ekleniyor...`;
         const existingRes = await fetch(`${DB_URL}/gunluk_testler/${dateStr}.json`);
         const existingData = existingRes.ok ? await existingRes.json() : null;
         const currentList = (existingData && Array.isArray(existingData.sorular)) ? existingData.sorular : [];
 
         const updatedDay = {
           baslik: `${dateStr} - Günlük LGS Test Programı`,
-          sorular: [...currentList, ...allNewQuestions]
+          sorular: [...currentList, ...allNew]
         };
 
         const putRes = await fetch(`${DB_URL}/gunluk_testler/${dateStr}.json`, {
@@ -617,19 +525,15 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(updatedDay)
         });
-
         if (!putRes.ok) throw new Error(`Firebase yazma hatası (${putRes.status})`);
 
         msgEl.style.color = 'var(--success)';
-        msgEl.textContent = ders === 'LGS_DENEME'
-          ? `🏆 Başarılı! ${allNewQuestions.length} soruluk tam LGS Genel Denemesi eklendi. (${dateStr} toplam soru: ${updatedDay.sorular.length})`
-          : `Başarılı! ${allNewQuestions.length} yeni ${ders} sorusu eklendi. (${dateStr} toplam soru: ${updatedDay.sorular.length})`;
+        msgEl.textContent = `✅ Başarılı! ${allNew.length} yeni soru Firebase'e eklendi. (${dateStr} toplam: ${updatedDay.sorular.length} soru)`;
       } catch (err) {
-        console.error(err);
         msgEl.style.color = 'var(--danger)';
         msgEl.textContent = `Hata: ${err.message}`;
       } finally {
-        btn.disabled = false;
+        genBtn.disabled = false;
       }
     };
 
@@ -675,31 +579,20 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
             else byDate[dt].wrong++;
           });
         }
-
         const sortedDates = Object.keys(byDate).sort().reverse();
         if (sortedDates.length === 0) {
           tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Henüz çözülmüş soru yok.</td></tr>';
           return;
         }
-
         tbody.innerHTML = sortedDates.map(dt => {
           const row = byDate[dt];
           const pct = Math.round((row.correct / row.total) * 100);
-          return `
-            <tr>
-              <td><strong>${dt}</strong></td>
-              <td>${row.total}</td>
-              <td class="badge-ok">${row.correct}</td>
-              <td class="badge-err">${row.wrong}</td>
-              <td>%${pct}</td>
-            </tr>
-          `;
+          return `<tr><td><strong>${dt}</strong></td><td>${row.total}</td><td class="badge-ok">${row.correct}</td><td class="badge-err">${row.wrong}</td><td>%${pct}</td></tr>`;
         }).join('');
       } catch (err) {
         tbody.innerHTML = `<tr><td colspan="5" class="badge-err">Hata: ${err.message}</td></tr>`;
       }
     }
-
     document.getElementById('refresh-btn').onclick = loadSummary;
     loadSummary();
   </script>

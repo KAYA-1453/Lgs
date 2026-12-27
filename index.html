@@ -216,6 +216,53 @@
     .btn.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 0.95rem; }
+
+    .btn.finish-btn { background: var(--success); }
+    .blank-warn {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: #b45309;
+      background: #fef3c7;
+      border: 1px solid #fde68a;
+      padding: 6px 10px;
+      border-radius: 8px;
+      text-align: center;
+      display: none;
+    }
+    .result-view { display: none; text-align: center; }
+    .result-title { font-size: 1.25rem; font-weight: 800; margin: 0 0 12px; color: var(--text); }
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .r-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 6px;
+    }
+    .r-num { font-size: 1.25rem; font-weight: 800; }
+    .r-lbl { font-size: 0.72rem; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    .res-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 16px;
+      font-size: 0.84rem;
+      text-align: left;
+    }
+    .res-table th, .res-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .res-table th { color: var(--muted); font-weight: 700; background: var(--bg); }
+    .res-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
   </style>
 </head>
 <body>
@@ -262,9 +309,26 @@
         <img id="q-img" class="q-img" style="display:none;" alt="Soru görseli">
         <div id="options-box"></div>
         <div class="explain" id="explain-box"></div>
+        <div class="blank-warn" id="blank-warn"></div>
         <div class="nav-row">
           <button class="btn secondary" id="prev-btn">← Önceki</button>
           <button class="btn" id="next-btn">Sonraki →</button>
+        </div>
+      </div>
+      <div class="result-view" id="result-view">
+        <div class="result-title">🏁 Test Sonuç Özeti</div>
+        <div class="result-grid">
+          <div class="r-box"><div class="r-num" id="r-total">0</div><div class="r-lbl">Toplam</div></div>
+          <div class="r-box"><div class="r-num" id="r-correct" style="color:var(--success);">0</div><div class="r-lbl">Doğru</div></div>
+          <div class="r-box"><div class="r-num" id="r-wrong" style="color:var(--danger);">0</div><div class="r-lbl">Yanlış</div></div>
+          <div class="r-box"><div class="r-num" id="r-blank" style="color:#d97706;">0</div><div class="r-lbl">Boş</div></div>
+          <div class="r-box"><div class="r-num" id="r-net" style="color:var(--primary);">0</div><div class="r-lbl">LGS Net</div></div>
+          <div class="r-box"><div class="r-num" id="r-pct" style="color:var(--lgs);">%0</div><div class="r-lbl">Başarı</div></div>
+        </div>
+        <div id="result-breakdown"></div>
+        <div class="res-actions">
+          <button class="btn" id="retry-wrong-btn" style="background:var(--danger);">🔁 Yanlışlarımı Tekrar Çöz</button>
+          <button class="btn secondary" id="back-to-list-btn">🏠 Ana Listeye / Baştan Dön</button>
         </div>
       </div>
     </div>
@@ -301,6 +365,7 @@
       document.getElementById('empty-state').style.display = 'block';
       document.getElementById('empty-state').textContent = 'Yükleniyor...';
       document.getElementById('question-view').style.display = 'none';
+      document.getElementById('result-view').style.display = 'none';
 
       try {
         const [qRes, sRes] = await Promise.all([
@@ -454,6 +519,8 @@
     function renderQuestion() {
       const emptyEl = document.getElementById('empty-state');
       const viewEl = document.getElementById('question-view');
+      const resEl = document.getElementById('result-view');
+      if (resEl) resEl.style.display = 'none';
 
       if (filteredQuestions.length === 0) {
         emptyEl.style.display = 'block';
@@ -525,7 +592,26 @@
       }
 
       document.getElementById('prev-btn').disabled = currentIndex === 0;
-      document.getElementById('next-btn').disabled = currentIndex === filteredQuestions.length - 1;
+      const nextBtn = document.getElementById('next-btn');
+      const blankWarn = document.getElementById('blank-warn');
+      const isLast = currentIndex === filteredQuestions.length - 1;
+      if (isLast) {
+        nextBtn.disabled = false;
+        nextBtn.className = 'btn finish-btn';
+        nextBtn.textContent = '🏁 Testi Bitir ve Sonuçları Gör';
+        const blankCount = filteredQuestions.filter(item => !solutions[item.id]).length;
+        if (blankCount > 0) {
+          blankWarn.style.display = 'block';
+          blankWarn.textContent = `⚠️ ${blankCount} adet boş (çözülmemiş) sorunuz var. Yine de testi bitirebilirsiniz.`;
+        } else {
+          blankWarn.style.display = 'none';
+        }
+      } else {
+        nextBtn.disabled = false;
+        nextBtn.className = 'btn';
+        nextBtn.textContent = 'Sonraki →';
+        blankWarn.style.display = 'none';
+      }
     }
 
     async function submitAnswer(q, selectedKey) {
@@ -556,7 +642,87 @@
     }
 
     document.getElementById('prev-btn').onclick = () => { if (currentIndex > 0) { currentIndex--; renderQuestion(); } };
-    document.getElementById('next-btn').onclick = () => { if (currentIndex < filteredQuestions.length - 1) { currentIndex++; renderQuestion(); } };
+    document.getElementById('next-btn').onclick = () => {
+      if (currentIndex < filteredQuestions.length - 1) {
+        currentIndex++;
+        renderQuestion();
+      } else {
+        showResults();
+      }
+    };
+
+    function showResults() {
+      document.getElementById('question-view').style.display = 'none';
+      document.getElementById('empty-state').style.display = 'none';
+      const resEl = document.getElementById('result-view');
+      resEl.style.display = 'block';
+
+      const total = filteredQuestions.length;
+      let correct = 0, wrong = 0, blank = 0;
+      const bySub = {};
+      filteredQuestions.forEach(q => {
+        const key = q.altDers || getDersLabel(q);
+        if (!bySub[key]) bySub[key] = { total: 0, correct: 0, wrong: 0, blank: 0 };
+        bySub[key].total++;
+        const s = solutions[q.id];
+        if (!s) { blank++; bySub[key].blank++; }
+        else if (s.isCorrect) { correct++; bySub[key].correct++; }
+        else { wrong++; bySub[key].wrong++; }
+      });
+
+      const net = Math.max(0, correct - (wrong / 3));
+      const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
+
+      document.getElementById('r-total').textContent = total;
+      document.getElementById('r-correct').textContent = correct;
+      document.getElementById('r-wrong').textContent = wrong;
+      document.getElementById('r-blank').textContent = blank;
+      document.getElementById('r-net').textContent = net.toFixed(2).replace('.00', '');
+      document.getElementById('r-pct').textContent = `%${pct}`;
+
+      const subKeys = Object.keys(bySub);
+      const breakdownEl = document.getElementById('result-breakdown');
+      if (subKeys.length > 0) {
+        breakdownEl.innerHTML = `
+          <table class="res-table">
+            <thead>
+              <tr><th>Ders / Konu</th><th>Top.</th><th>D</th><th>Y</th><th>B</th></tr>
+            </thead>
+            <tbody>
+              ${subKeys.map(k => {
+                const r = bySub[k];
+                return `<tr><td><strong>${k}</strong></td><td>${r.total}</td><td style="color:var(--success);font-weight:700;">${r.correct}</td><td style="color:var(--danger);font-weight:700;">${r.wrong}</td><td style="color:#d97706;font-weight:700;">${r.blank}</td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>`;
+      } else {
+        breakdownEl.innerHTML = '';
+      }
+
+      const retryBtn = document.getElementById('retry-wrong-btn');
+      retryBtn.style.display = wrong > 0 ? 'inline-flex' : 'none';
+      retryBtn.textContent = `🔁 Yanlışlarımı Tekrar Çöz (${wrong})`;
+
+      // Yukarıdaki istatistikleri ve alt ders kartlarını tazele
+      updateStats();
+      renderLgsSubPanel();
+      resEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    document.getElementById('retry-wrong-btn').onclick = () => {
+      const wrongList = filteredQuestions.filter(q => solutions[q.id] && !solutions[q.id].isCorrect);
+      if (wrongList.length === 0) return;
+      wrongList.forEach(q => { delete solutions[q.id]; });
+      filteredQuestions = wrongList;
+      currentIndex = 0;
+      updateStats();
+      renderQuestion();
+    };
+
+    document.getElementById('back-to-list-btn').onclick = async () => {
+      await loadDay();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
     document.getElementById('reload-btn').onclick = loadDay;
     datePicker.onchange = loadDay;
 

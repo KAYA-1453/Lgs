@@ -134,6 +134,12 @@
       }
     })();
   </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+  </script>
 </head>
 <body>
   <div class="container">
@@ -180,9 +186,30 @@
       <div class="msg" id="gemini-key-msg" style="margin-top:0;"></div>
     </div>
 
-    <!-- 2. OTOMATİK GEÇİŞLİ (FAILOVER) SORU ÜRETİMİ -->
+        <!-- 2. PDF DENEME SONUÇ BELGESİ ANALİZİ -->
+    <div class="card" style="border-left:4px solid #f59e0b;">
+      <h2>2. 📄 Deneme Sonuç Belgesi (PDF) Yükle &amp; Eksik Konuları Analiz Et</h2>
+      <p style="font-size:0.84rem; color:var(--muted); margin:0 0 12px;">
+        Öğrencinin konu analizli deneme PDF'ini seçin. Sistem tarayıcı içinde PDF'i okuyup mevcut <strong>OpenRouter → Groq → Gemini</strong> havuzuyla en zayıf konuları çıkarır ve aşağıdaki <strong>Konu / Odak</strong> alanını otomatik doldurur.
+      </p>
+      <div class="api-row" style="align-items:center;">
+        <div>
+          <label for="pdf-file-input">Deneme Sonuç Belgesi (.pdf)</label>
+          <input type="file" id="pdf-file-input" accept="application/pdf,.pdf" style="padding:7px; background:#f8fafc;">
+        </div>
+        <button id="analyze-pdf-btn" style="background:#d97706;">🔍 PDF'i Analiz Et</button>
+      </div>
+      <div class="msg" id="pdf-msg"></div>
+      <div id="pdf-result-box" style="display:none; margin-top:12px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:12px; font-size:0.86rem; line-height:1.5;">
+        <strong style="color:#92400e;">Tespit Edilen Öncelikli Eksik Konular:</strong>
+        <ul id="pdf-weak-list" style="margin:6px 0 10px 18px; padding:0;"></ul>
+        <button id="apply-weak-topics-btn" class="btn-sm" style="background:#16a34a;">✓ Bu Konuları Aşağıdaki Soru Üretimine Aktar</button>
+      </div>
+    </div>
+
+    <!-- 3. OTOMATİK GEÇİŞLİ (FAILOVER) SORU ÜRETİMİ -->
     <div class="card ai-card">
-      <h2>2. 🚀 Otomatik Geçişli (Failover) LGS Soru &amp; Deneme Üretimi</h2>
+      <h2>3. 🚀 Otomatik Geçişli (Failover) LGS Soru &amp; Deneme Üretimi</h2>
       <div class="info-box">
         <strong>Otomatik Koruma Nasıl Çalışır?</strong><br>
         • Büyük testleri token (<code>TPM</code>) sınırına takılmamak için arka planda <strong>5'er soruluk küçük paketlere</strong> böler.<br>
@@ -231,7 +258,7 @@
     <!-- 3. ÖĞRENCİ ÇÖZÜM ÖZETİ -->
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h2>3. Öğrenci Çözüm Özeti (Tarih Bazlı)</h2>
+        <h2>4. Öğrenci Çözüm Özeti (Tarih Bazlı)</h2>
         <button id="refresh-btn" class="btn-sm">↻ Yenile</button>
       </div>
       <table>
@@ -252,7 +279,7 @@
 
     <!-- 4. MANUEL JSON YÜKLEME (YEDEK) -->
     <div class="card">
-      <h2>4. Manuel JSON Soru Paketi Yükle (Yedek)</h2>
+      <h2>5. Manuel JSON Soru Paketi Yükle (Yedek)</h2>
       <textarea id="json-input" placeholder='{ "2026-12-27": { "baslik": "...", "sorular": [...] } }'></textarea>
       <button id="upload-btn" style="margin-top:10px;">🚀 JSON'u Firebase'e Yükle</button>
       <div class="msg" id="upload-msg"></div>
@@ -609,6 +636,196 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
     }
     document.getElementById('refresh-btn').onclick = loadSummary;
     loadSummary();
+
+    // === PDF DENEME SONUÇ ANALİZİ ===
+    let lastWeakTopics = [];
+
+    async function extractTextFromPDF(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = "";
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        fullText += content.items.map(it => it.str).join(" ") + "\n";
+      }
+      return fullText;
+    }
+
+    async function analyzePdfTextWithFailover(pdfText, keys) {
+      const truncated = pdfText.slice(0, 12000);
+      const prompt = `Sen bir LGS rehberlik ve ölçme-değerlendirme uzmanısın.
+Aşağıda bir 8. sınıf LGS deneme sınavı "Konu Analizli Sonuç Belgesi" PDF'inden çıkarılmış metin yer alıyor.
+Bu metni incele ve öğrencinin en çok hata yaptığı, boş bıraktığı veya başarı yüzdesi en düşük olduğu EN KRİTİK 5 konuyu tespit et.
+Yanıtını SADECE aşağıdaki JSON formatında ver, başka hiçbir açıklama yazma:
+{
+  "ozet": "Genel durum hakkında 1 cümlelik kısa özet.",
+  "eksikKonular": [
+    { "ders": "Matematik", "konu": "Üslü İfadeler", "neden": "Yanlış ve boş sayısı yüksek" }
+  ]
+}
+
+PDF METNİ:
+${truncated}`;
+
+      const tryCall = async (name, fn) => {
+        addLog(`PDF Analiz -> ${name} deneniyor...`);
+        const raw = await fn();
+        let cleaned = (raw || "").replace(/```json|```/gi, '').trim();
+        const fb = cleaned.indexOf('{');
+        const lb = cleaned.lastIndexOf('}');
+        if (fb !== -1 && lb !== -1) cleaned = cleaned.slice(fb, lb + 1);
+        const parsed = JSON.parse(cleaned);
+        if (!Array.isArray(parsed.eksikKonular) || parsed.eksikKonular.length === 0) {
+          throw new Error("Eksik konu listesi boş döndü");
+        }
+        addLog(`✓ PDF Analiz ${name} ile tamamlandı.`);
+        return parsed;
+      };
+
+      const chain = [];
+      if (keys.openrouter) {
+        chain.push({
+          name: "OpenRouter",
+          fn: async () => {
+            const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${keys.openrouter}`,
+                "HTTP-Referer": window.location.origin,
+                "X-Title": "Taha LGS Paneli"
+              },
+              body: JSON.stringify({
+                model: "openrouter/auto",
+                messages: [{ role: "user", content: prompt }],
+                temperature: 0.3
+              })
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const d = await res.json();
+            return d.choices?.[0]?.message?.content || "";
+          }
+        });
+      }
+      if (keys.groq) {
+        chain.push({
+          name: "Groq",
+          fn: async () => {
+            for (const model of ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]) {
+              const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "Authorization": `Bearer ${keys.groq}`
+                },
+                body: JSON.stringify({
+                  model,
+                  messages: [{ role: "user", content: prompt }],
+                  temperature: 0.3,
+                  response_format: { type: "json_object" }
+                })
+              });
+              if (res.ok) {
+                const d = await res.json();
+                return d.choices?.[0]?.message?.content || "";
+              }
+            }
+            throw new Error("Groq modelleri başarısız");
+          }
+        });
+      }
+      if (keys.gemini) {
+        chain.push({
+          name: "Gemini",
+          fn: async () => {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(keys.gemini)}`;
+            const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { temperature: 0.3, responseMimeType: "application/json" }
+              })
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const d = await res.json();
+            return d.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          }
+        });
+      }
+
+      for (const p of chain) {
+        try {
+          return await tryCall(p.name, p.fn);
+        } catch (err) {
+          addLog(`✗ PDF Analiz ${p.name} hatası: ${err.message}`);
+        }
+      }
+      throw new Error("Kayıtlı tüm API sağlayıcıları PDF analizinde başarısız oldu.");
+    }
+
+    document.getElementById('analyze-pdf-btn').onclick = async () => {
+      const fileInput = document.getElementById('pdf-file-input');
+      const msgEl = document.getElementById('pdf-msg');
+      const resBox = document.getElementById('pdf-result-box');
+      const listEl = document.getElementById('pdf-weak-list');
+      const btn = document.getElementById('analyze-pdf-btn');
+
+      if (!fileInput.files || fileInput.files.length === 0) {
+        msgEl.style.color = 'var(--danger)';
+        msgEl.textContent = 'Lütfen önce bir deneme sonuç belgesi PDF dosyası seçin.';
+        return;
+      }
+
+      const keys = {
+        openrouter: localStorage.getItem(OR_KEY_STORAGE) || document.getElementById('or-key-input').value.trim(),
+        groq: localStorage.getItem(GROQ_KEY_STORAGE) || document.getElementById('groq-key-input').value.trim(),
+        gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || document.getElementById('gemini-key-input').value.trim()
+      };
+      if (!keys.openrouter && !keys.groq && !keys.gemini) {
+        msgEl.style.color = 'var(--danger)';
+        msgEl.textContent = 'PDF analizi için yukarıdan en az bir API anahtarı (OpenRouter, Groq veya Gemini) kaydedin.';
+        return;
+      }
+
+      btn.disabled = true;
+      resBox.style.display = 'none';
+      msgEl.style.color = 'var(--muted)';
+      msgEl.textContent = '⏳ PDF okunuyor...';
+
+      try {
+        const text = await extractTextFromPDF(fileInput.files[0]);
+        if (!text || text.trim().length < 20) {
+          throw new Error("PDF içinden metin okunamadı (taranmış görsel PDF olabilir).");
+        }
+        msgEl.textContent = '⏳ Yapay zeka ile eksik konular analiz ediliyor...';
+        const analysis = await analyzePdfTextWithFailover(text, keys);
+        lastWeakTopics = analysis.eksikKonular || [];
+
+        listEl.innerHTML = lastWeakTopics.map(t =>
+          `<li><strong>${t.ders || ''}:</strong> ${t.konu || ''} <span style="color:#64748b;">(${t.neden || ''})</span></li>`
+        ).join('');
+        resBox.style.display = 'block';
+        msgEl.style.color = 'var(--success)';
+        msgEl.textContent = `✅ Analiz tamamlandı: ${analysis.ozet || ''}`;
+      } catch (err) {
+        msgEl.style.color = 'var(--danger)';
+        msgEl.textContent = `Hata: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    document.getElementById('apply-weak-topics-btn').onclick = () => {
+      if (!lastWeakTopics.length) return;
+      const summaryText = lastWeakTopics.map(t => `${t.ders}: ${t.konu}`).join(', ');
+      document.getElementById('ai-konu').value = summaryText;
+      document.getElementById('ai-konu').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const msgEl = document.getElementById('pdf-msg');
+      msgEl.style.color = 'var(--success)';
+      msgEl.textContent = '✓ Eksik konular "Konu / Odak" kutusuna aktarıldı. Aşağıdaki butona basarak soru üretebilirsiniz.';
+    };
   </script>
 </body>
 </html>

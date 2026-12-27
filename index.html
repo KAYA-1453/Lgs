@@ -33,7 +33,7 @@
       padding: 20px;
       transition: background 0.2s, color 0.2s;
     }
-    .container { max-width: 760px; margin: 0 auto; }
+    .container { max-width: 800px; margin: 0 auto; }
     header {
       display: flex;
       justify-content: space-between;
@@ -62,7 +62,7 @@
     button:hover, .btn-link:hover { border-color: var(--primary); }
     .stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 12px;
       margin-bottom: 16px;
     }
@@ -73,8 +73,10 @@
       border-radius: 12px;
       text-align: center;
     }
-    .stat-box .val { font-size: 1.4rem; font-weight: 700; color: var(--primary); }
-    .stat-box .lbl { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .stat-box .val { font-size: 1.35rem; font-weight: 700; color: var(--primary); }
+    .stat-box .val.ok { color: var(--success); }
+    .stat-box .val.err { color: var(--danger); }
+    .stat-box .lbl { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
     .progress-wrap {
       background: var(--card);
       border: 1px solid var(--border);
@@ -95,11 +97,73 @@
       width: 0%;
       transition: width 0.3s ease;
     }
-    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
     .tab.active {
       background: var(--primary);
       color: #fff;
       border-color: var(--primary);
+    }
+    .date-picker-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    input[type="date"] {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    /* Ders Özet / Filtre Kartları */
+    .subject-summary-wrap {
+      margin-bottom: 16px;
+    }
+    .subject-summary-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .subject-chips {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .subject-chip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      transition: 0.15s;
+    }
+    .subject-chip.active {
+      border-color: var(--primary);
+      background: rgba(37, 99, 235, 0.08);
+    }
+    .subject-chip .sub-name { font-weight: 700; font-size: 0.95rem; }
+    .subject-chip .sub-meta { font-size: 0.82rem; color: var(--muted); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .pill-ok { color: var(--success); font-weight: 700; }
+    .pill-err { color: var(--danger); font-weight: 700; }
+    .pill-count {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-weight: 600;
+      font-size: 0.78rem;
+      color: var(--text);
     }
     .card {
       background: var(--card);
@@ -152,21 +216,6 @@
       line-height: 1.4;
       display: none;
     }
-    .date-picker-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    input[type="date"] {
-      background: var(--card);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 6px 10px;
-      border-radius: 6px;
-    }
     .empty-state { text-align: center; padding: 30px 10px; color: var(--muted); }
     .status-dot {
       display: inline-block;
@@ -196,25 +245,30 @@
       </div>
     </header>
 
+    <!-- Günün / Genel Özet Kartları -->
     <div class="stats">
       <div class="stat-box">
-        <div class="val" id="stat-correct">0</div>
-        <div class="lbl">Toplam Doğru</div>
+        <div class="val" id="stat-day-solved">0 / 0</div>
+        <div class="lbl">Bugün Çözülen</div>
       </div>
       <div class="stat-box">
-        <div class="val" id="stat-wrong">0</div>
-        <div class="lbl">Yanlış Havuzu</div>
+        <div class="val ok" id="stat-correct">0</div>
+        <div class="lbl">Doğru (Seçili Görünüm)</div>
       </div>
       <div class="stat-box">
-        <div class="val" id="stat-total">0</div>
-        <div class="lbl">Çözülen Soru</div>
+        <div class="val err" id="stat-wrong">0</div>
+        <div class="lbl">Yanlış (Seçili Görünüm)</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" id="stat-rate">%0</div>
+        <div class="lbl">Başarı Oranı</div>
       </div>
     </div>
 
     <div class="progress-wrap">
       <div style="display:flex; justify-content:space-between; font-size:0.88rem; font-weight:600;">
         <span>Günün İlerlemesi</span>
-        <span id="progress-text">0 / 0 Soru</span>
+        <span id="progress-text">0 / 0 Soru (%0)</span>
       </div>
       <div class="progress-bar-bg">
         <div class="progress-bar-fill" id="progress-fill"></div>
@@ -224,9 +278,15 @@
     <div class="date-picker-row">
       <div class="tabs" style="margin:0;">
         <button class="tab active" data-tab="today">Günün Testleri</button>
-        <button class="tab" data-tab="mistakes">Yanlışlarım</button>
+        <button class="tab" data-tab="mistakes">Yanlışlarım (<span id="mistake-badge">0</span>)</button>
       </div>
       <input type="date" id="date-select">
+    </div>
+
+    <!-- Ders Bazlı Özet ve Seçim (Alt Alta) -->
+    <div class="subject-summary-wrap" id="subject-summary-wrap" style="display:none;">
+      <div class="subject-summary-title">Derslere Göre Özet &amp; Filtre</div>
+      <div class="subject-chips" id="subject-chips"></div>
     </div>
 
     <main id="questions-container"></main>
@@ -236,6 +296,7 @@
     const DB_URL = "https://taha-lgs-default-rtdb.europe-west1.firebasedatabase.app";
 
     let currentTab = 'today';
+    let selectedSubject = 'ALL'; // 'ALL' veya ders adı
     let selectedDate = new Date().toISOString().split('T')[0];
     let dayQuestions = [];
     let answeredMap = {};
@@ -273,6 +334,7 @@
         document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         currentTab = btn.dataset.tab;
+        selectedSubject = 'ALL';
         render();
       };
     });
@@ -282,6 +344,7 @@
     dateInput.onchange = async (e) => {
       selectedDate = e.target.value;
       currentTab = 'today';
+      selectedSubject = 'ALL';
       document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'today'));
       await loadDayQuestions(selectedDate);
       render();
@@ -292,7 +355,6 @@
       if (!res.ok) throw new Error("Firebase okuma izni yok veya bağlantı hatası.");
       const data = await res.json();
       answeredMap = data || {};
-      updateStats();
     }
 
     async function loadDayQuestions(dateStr) {
@@ -301,20 +363,11 @@
       const data = await res.json();
       if (data) {
         document.getElementById('day-title').textContent = data.baslik || `${dateStr} Testi`;
-        dayQuestions = data.sorular || [];
+        dayQuestions = Array.isArray(data.sorular) ? data.sorular : [];
       } else {
         document.getElementById('day-title').textContent = `${dateStr} için henüz soru eklenmemiş`;
         dayQuestions = [];
       }
-    }
-
-    function updateStats() {
-      const values = Object.values(answeredMap);
-      const correctCount = values.filter(v => v.isCorrect).length;
-      const wrongCount = values.filter(v => !v.isCorrect).length;
-      document.getElementById('stat-correct').textContent = correctCount;
-      document.getElementById('stat-wrong').textContent = wrongCount;
-      document.getElementById('stat-total').textContent = values.length;
     }
 
     async function saveAnswer(q, choice, isCorrect) {
@@ -327,7 +380,6 @@
         data: q
       };
       answeredMap[q.id] = payload;
-      updateStats();
       await fetch(`${DB_URL}/cozumler/${q.id}.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -335,28 +387,131 @@
       });
     }
 
+    function getBaseQuestions() {
+      if (currentTab === 'today') {
+        return dayQuestions;
+      }
+      return Object.values(answeredMap)
+        .filter(v => !v.isCorrect && v.data)
+        .map(v => v.data);
+    }
+
+    function renderSubjectSummary(baseQuestions) {
+      const wrap = document.getElementById('subject-summary-wrap');
+      const chipsEl = document.getElementById('subject-chips');
+
+      if (baseQuestions.length === 0) {
+        wrap.style.display = 'none';
+        return;
+      }
+      wrap.style.display = 'block';
+
+      // Ders bazlı istatistikleri hesapla
+      const subjectMap = {};
+      baseQuestions.forEach(q => {
+        const ders = q.ders || 'Genel';
+        if (!subjectMap[ders]) {
+          subjectMap[ders] = { total: 0, solved: 0, correct: 0, wrong: 0 };
+        }
+        subjectMap[ders].total++;
+        const ans = answeredMap[q.id];
+        if (ans) {
+          subjectMap[ders].solved++;
+          if (ans.isCorrect) subjectMap[ders].correct++;
+          else subjectMap[ders].wrong++;
+        }
+      });
+
+      let totalSolved = 0, totalCorrect = 0, totalWrong = 0;
+      Object.values(subjectMap).forEach(s => {
+        totalSolved += s.solved;
+        totalCorrect += s.correct;
+        totalWrong += s.wrong;
+      });
+
+      let html = `
+        <button class="subject-chip ${selectedSubject === 'ALL' ? 'active' : ''}" data-subject="ALL">
+          <span class="sub-name">📚 Tüm Dersler</span>
+          <span class="sub-meta">
+            <span class="pill-count">${totalSolved} / ${baseQuestions.length} Çözüldü</span>
+            <span class="pill-ok">✓ ${totalCorrect}</span>
+            <span class="pill-err">✗ ${totalWrong}</span>
+          </span>
+        </button>
+      `;
+
+      Object.entries(subjectMap).forEach(([ders, st]) => {
+        html += `
+          <button class="subject-chip ${selectedSubject === ders ? 'active' : ''}" data-subject="${ders}">
+            <span class="sub-name">▸ ${ders}</span>
+            <span class="sub-meta">
+              <span class="pill-count">${st.solved} / ${st.total} Soru</span>
+              <span class="pill-ok">✓ ${st.correct}</span>
+              <span class="pill-err">✗ ${st.wrong}</span>
+            </span>
+          </button>
+        `;
+      });
+
+      chipsEl.innerHTML = html;
+      chipsEl.querySelectorAll('.subject-chip').forEach(btn => {
+        btn.onclick = () => {
+          selectedSubject = btn.dataset.subject;
+          render();
+        };
+      });
+    }
+
+    function updateHeaderStats(baseQuestions) {
+      // Yanlış havuzu rozeti (genel)
+      const totalMistakes = Object.values(answeredMap).filter(v => !v.isCorrect).length;
+      document.getElementById('mistake-badge').textContent = totalMistakes;
+
+      // Seçili günün ilerleme çubuğu (ders filtresinden bağımsız olarak tüm gün)
+      const daySolved = dayQuestions.filter(q => answeredMap[q.id]).length;
+      const dayPct = dayQuestions.length ? Math.round((daySolved / dayQuestions.length) * 100) : 0;
+      document.getElementById('progress-text').textContent = `${daySolved} / ${dayQuestions.length} Soru (%${dayPct})`;
+      document.getElementById('progress-fill').style.width = `${dayPct}%`;
+
+      // Üstteki 4 kutu: seçili sekmeye / derse göre özet
+      const scoped = selectedSubject === 'ALL'
+        ? baseQuestions
+        : baseQuestions.filter(q => (q.ders || 'Genel') === selectedSubject);
+
+      let solved = 0, correct = 0, wrong = 0;
+      scoped.forEach(q => {
+        const ans = answeredMap[q.id];
+        if (ans) {
+          solved++;
+          if (ans.isCorrect) correct++;
+          else wrong++;
+        }
+      });
+      const rate = solved ? Math.round((correct / solved) * 100) : 0;
+
+      document.getElementById('stat-day-solved').textContent = `${solved} / ${scoped.length}`;
+      document.getElementById('stat-correct').textContent = correct;
+      document.getElementById('stat-wrong').textContent = wrong;
+      document.getElementById('stat-rate').textContent = `%${rate}`;
+    }
+
     function render() {
       const container = document.getElementById('questions-container');
       container.innerHTML = '';
 
-      let questions = [];
-      if (currentTab === 'today') {
-        questions = dayQuestions;
-        const solvedToday = questions.filter(q => answeredMap[q.id]).length;
-        const pct = questions.length ? Math.round((solvedToday / questions.length) * 100) : 0;
-        document.getElementById('progress-text').textContent = `${solvedToday} / ${questions.length} Soru (%${pct})`;
-        document.getElementById('progress-fill').style.width = `${pct}%`;
-      } else {
-        questions = Object.values(answeredMap)
-          .filter(v => !v.isCorrect && v.data)
-          .map(v => v.data);
-      }
+      const baseQuestions = getBaseQuestions();
+      renderSubjectSummary(baseQuestions);
+      updateHeaderStats(baseQuestions);
+
+      const questions = selectedSubject === 'ALL'
+        ? baseQuestions
+        : baseQuestions.filter(q => (q.ders || 'Genel') === selectedSubject);
 
       if (questions.length === 0) {
         container.innerHTML = `<div class="card empty-state">${
           currentTab === 'today'
             ? 'Bu tarih için Firebase üzerinde soru bulunamadı. Sağ üstteki <strong>⚙️ Admin</strong> butonundan soru paketi yükleyebilirsiniz.'
-            : 'Harika! Yanlış havuzunda bekleyen soru yok. 🎉'
+            : 'Harika! Bu bölümde yanlış havuzunda bekleyen soru yok. 🎉'
         }</div>`;
         return;
       }
@@ -368,7 +523,7 @@
         const imgHtml = q.gorsel ? `<img src="${q.gorsel}" class="question-img" alt="Soru Görseli">` : '';
 
         card.innerHTML = `
-          <div class="badge">${idx + 1}. Soru • ${q.ders}</div>
+          <div class="badge">${idx + 1}. Soru • ${q.ders || 'Genel'}</div>
           <div class="question-text">${q.soru}</div>
           ${imgHtml}
           <div class="options"></div>

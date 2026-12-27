@@ -83,7 +83,18 @@
     }
     .btn-sm { padding: 6px 12px; font-size: 0.82rem; }
     button:hover, .btn-back:hover { opacity: 0.92; }
-    .msg { margin-top: 10px; font-size: 0.88rem; font-weight: 600; line-height: 1.4; }
+    .msg { margin-top: 10px; font-size: 0.88rem; font-weight: 600; line-height: 1.5; }
+    .info-box {
+      background: rgba(124, 58, 237, 0.08);
+      border: 1px solid rgba(124, 58, 237, 0.25);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.83rem;
+      color: var(--text);
+      margin-bottom: 12px;
+      display: none;
+      line-height: 1.45;
+    }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
     th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; }
@@ -121,9 +132,9 @@
 
     <!-- 2. TEK TIKLA AI SORU ÜRETİMİ -->
     <div class="card ai-card">
-      <h2>2. ✨ Tek Tıkla LGS Soru Üret ve Firebase'e Ekle</h2>
+      <h2>2. ✨ Tek Tıkla LGS Soru / Genel Deneme Üret ve Firebase'e Ekle</h2>
       <p style="font-size:0.84rem; color:var(--muted); margin:0 0 12px;">
-        Seçtiğiniz günün mevcut sorularını silmeden <strong>üzerine yeni testler ekler</strong> (günde 80–100 soruya kadar set set ekleyebilirsiniz).
+        Seçtiğiniz günün mevcut sorularını silmeden <strong>üzerine yeni testler ekler</strong>. <strong>LGS Genel Deneme</strong> seçerseniz gerçek sınav dağılımında (90 soru) otomatik hazırlanır.
       </p>
 
       <div class="grid-2">
@@ -132,8 +143,9 @@
           <input type="date" id="ai-date">
         </div>
         <div>
-          <label for="ai-ders">Ders</label>
+          <label for="ai-ders">Ders / Deneme Seçimi</label>
           <select id="ai-ders">
+            <option value="LGS_DENEME">🏆 Tüm Dersler - LGS Genel Deneme (90 Soru)</option>
             <option value="Türkçe (Paragraf)">Türkçe (Paragraf)</option>
             <option value="Türkçe (Dil Bilgisi)">Türkçe (Dil Bilgisi)</option>
             <option value="Matematik">Matematik</option>
@@ -143,7 +155,7 @@
             <option value="İngilizce">İngilizce</option>
           </select>
         </div>
-        <div>
+        <div id="count-wrap">
           <label for="ai-count">Soru Sayısı (Tek Seferde)</label>
           <select id="ai-count">
             <option value="5">5 Soru (Hızlı)</option>
@@ -162,9 +174,16 @@
         </div>
       </div>
 
+      <div class="info-box" id="deneme-info">
+        <strong>🏆 Gerçek LGS Genel Deneme Dağılımı (Toplam 90 Soru):</strong><br>
+        • Sözel Bölüm: Türkçe (20) + İnkılap Tarihi (10) + Din Kültürü (10) + İngilizce (10) = <strong>50 Soru</strong><br>
+        • Sayısal Bölüm: Matematik (20) + Fen Bilimleri (20) = <strong>40 Soru</strong><br>
+        <em>Tüm sorular öğrenci panelinde tek bir <strong>"🏆 LGS Denemesi"</strong> başlığı altında toplanır. Üretim yaklaşık 1-2 dakika sürer.</em>
+      </div>
+
       <div style="margin-bottom:12px;">
         <label for="ai-konu">Konu / Odak (İsteğe Bağlı)</label>
-        <input type="text" id="ai-konu" placeholder="Örn: Üslü İfadeler, Basınç, Anlam...">
+        <input type="text" id="ai-konu" placeholder="Örn: 1. Dönem Genel, Üslü İfadeler, Basınç...">
       </div>
 
       <button id="ai-generate-btn" class="ai-btn">✨ Yapay Zeka ile Soru Üret ve Firebase'e Ekle</button>
@@ -209,6 +228,16 @@
     const DB_URL = "https://taha-lgs-default-rtdb.europe-west1.firebasedatabase.app";
     const API_KEY_STORAGE = "taha_lgs_gemini_api_key";
 
+    // Gerçek LGS Genel Deneme Dağılımı (90 Soru)
+    const LGS_DENEME_PLAN = [
+      { altDers: "Türkçe", count: 20 },
+      { altDers: "T.C. İnkılap Tarihi ve Atatürkçülük", count: 10 },
+      { altDers: "Din Kültürü ve Ahlak Bilgisi", count: 10 },
+      { altDers: "İngilizce", count: 10 },
+      { altDers: "Matematik", count: 20 },
+      { altDers: "Fen Bilimleri", count: 20 }
+    ];
+
     // Başlangıç Değerleri
     document.getElementById('ai-date').value = new Date().toISOString().split('T')[0];
     const savedKey = localStorage.getItem(API_KEY_STORAGE) || "";
@@ -217,6 +246,23 @@
       document.getElementById('key-msg').style.color = 'var(--success)';
       document.getElementById('key-msg').textContent = 'API anahtarı bu tarayıcıda kayıtlı.';
     }
+
+    // LGS Genel Deneme seçilince UI güncelle
+    const dersSelect = document.getElementById('ai-ders');
+    const countWrap = document.getElementById('count-wrap');
+    const denemeInfo = document.getElementById('deneme-info');
+    const genBtn = document.getElementById('ai-generate-btn');
+
+    function updateModeUI() {
+      const isDeneme = dersSelect.value === 'LGS_DENEME';
+      countWrap.style.display = isDeneme ? 'none' : 'block';
+      denemeInfo.style.display = isDeneme ? 'block' : 'none';
+      genBtn.textContent = isDeneme
+        ? "🏆 Gerçek LGS Genel Deneme Üret (90 Soru) ve Firebase'e Ekle"
+        : "✨ Yapay Zeka ile Soru Üret ve Firebase'e Ekle";
+    }
+    dersSelect.onchange = updateModeUI;
+    updateModeUI();
 
     // API Anahtarı Kaydetme
     document.getElementById('save-key-btn').onclick = () => {
@@ -233,6 +279,50 @@
       msg.textContent = 'API anahtarı kaydedildi!';
     };
 
+    // Tek bir ders grubu için Gemini API çağrısı yapan yardımcı fonksiyon
+    async function fetchQuestionsFromGemini(apiKey, model, dersAdi, count, konu) {
+      const prompt = `Sen 8. sınıf Türkiye LGS (Liselere Geçiş Sistemi) soru yazarısın.
+Ders: ${dersAdi}
+${konu ? `Konu/Odak: ${konu}` : 'Konu: 8. sınıf LGS müfredatına uygun karma sorular.'}
+Soru sayısı: Tam olarak ${count} adet özgün, kaliteli, yeni nesil çoktan seçmeli (A, B, C, D) soru üret.
+Yanıtını SADECE geçerli bir JSON dizisi (array) olarak ver. Markdown kod bloğu (\`\`\`json vb.) veya ekstra açıklama yazma.
+Her soru nesnesi şu formatta olsun:
+{
+  "ders": "${dersAdi}",
+  "soru": "Soru metni...",
+  "secenekler": { "A": "...", "B": "...", "C": "...", "D": "..." },
+  "dogruCevap": "A",
+  "aciklama": "Kısa ve anlaşılır çözüm açıklaması."
+}`;
+
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const aiRes = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.7,
+            responseMimeType: "application/json"
+          }
+        })
+      });
+
+      if (!aiRes.ok) {
+        const errText = await aiRes.text();
+        throw new Error(`Gemini API Hatası (${aiRes.status}): ${errText.slice(0, 180)}`);
+      }
+
+      const aiData = await aiRes.json();
+      const rawText = aiData.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const cleaned = rawText.replace(/```json|```/gi, '').trim();
+      const parsed = JSON.parse(cleaned);
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        throw new Error(`${dersAdi} için geçerli bir soru dizisi dönmedi.`);
+      }
+      return parsed;
+    }
+
     // AI ile Soru Üretme ve Firebase'e Ekleme
     document.getElementById('ai-generate-btn').onclick = async () => {
       const apiKey = localStorage.getItem(API_KEY_STORAGE) || document.getElementById('api-key-input').value.trim();
@@ -246,8 +336,7 @@
       }
 
       const dateStr = document.getElementById('ai-date').value;
-      const ders = document.getElementById('ai-ders').value;
-      const count = Number(document.getElementById('ai-count').value);
+      const ders = dersSelect.value;
       const model = document.getElementById('ai-model').value;
       const konu = document.getElementById('ai-konu').value.trim();
 
@@ -259,68 +348,51 @@
 
       btn.disabled = true;
       msgEl.style.color = 'var(--muted)';
-      msgEl.textContent = `${model} ile ${count} adet ${ders} sorusu üretiliyor, lütfen bekleyin...`;
-
-      const prompt = `Sen 8. sınıf Türkiye LGS (Liselere Geçiş Sistemi) soru yazarısın.
-Ders: ${ders}
-${konu ? `Konu/Odak: ${konu}` : 'Konu: 8. sınıf LGS 1. dönem müfredatına uygun karma sorular.'}
-Soru sayısı: Tam olarak ${count} adet özgün, kaliteli, yeni nesil çoktan seçmeli (A, B, C, D) soru üret.
-Yanıtını SADECE geçerli bir JSON dizisi (array) olarak ver. Markdown kod bloğu (\`\`\`json vb.) veya ekstra açıklama yazma.
-Her soru nesnesi şu formatta olsun:
-{
-  "ders": "${ders}",
-  "soru": "Soru metni...",
-  "secenekler": { "A": "...", "B": "...", "C": "...", "D": "..." },
-  "dogruCevap": "A",
-  "aciklama": "Kısa ve anlaşılır çözüm açıklaması."
-}`;
 
       try {
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const aiRes = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.7,
-              responseMimeType: "application/json"
-            }
-          })
-        });
+        let allNewQuestions = [];
 
-        if (!aiRes.ok) {
-          const errText = await aiRes.text();
-          throw new Error(`Gemini API Hatası (${aiRes.status}): ${errText.slice(0, 180)}`);
+        if (ders === 'LGS_DENEME') {
+          // Gerçek LGS Genel Deneme: 6 dersi sırayla üret ve tek bir "LGS Denemesi" başlığında topla
+          const ts = Date.now();
+          for (let i = 0; i < LGS_DENEME_PLAN.length; i++) {
+            const step = LGS_DENEME_PLAN[i];
+            msgEl.textContent = `⏳ LGS Denemesi hazırlanıyor (${i + 1}/${LGS_DENEME_PLAN.length}): ${step.altDers} (${step.count} soru) üretiliyor...`;
+            const batch = await fetchQuestionsFromGemini(apiKey, model, step.altDers, step.count, konu);
+            const prepared = batch.map((q, idx) => ({
+              id: `${dateStr.replace(/-/g, '')}_deneme_${ts}_${i + 1}_${idx + 1}`,
+              ders: "LGS Denemesi",
+              altDers: step.altDers,
+              soru: q.soru,
+              secenekler: q.secenekler,
+              dogruCevap: q.dogruCevap,
+              aciklama: q.aciklama || ""
+            }));
+            allNewQuestions.push(...prepared);
+          }
+        } else {
+          const count = Number(document.getElementById('ai-count').value);
+          msgEl.textContent = `${model} ile ${count} adet ${ders} sorusu üretiliyor, lütfen bekleyin...`;
+          const batch = await fetchQuestionsFromGemini(apiKey, model, ders, count, konu);
+          const ts = Date.now();
+          allNewQuestions = batch.map((q, idx) => ({
+            id: `${dateStr.replace(/-/g, '')}_${ts}_${idx + 1}`,
+            ders: q.ders || ders,
+            soru: q.soru,
+            secenekler: q.secenekler,
+            dogruCevap: q.dogruCevap,
+            aciklama: q.aciklama || ""
+          }));
         }
 
-        const aiData = await aiRes.json();
-        const rawText = aiData.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        const cleaned = rawText.replace(/```json|```/gi, '').trim();
-        const newQuestions = JSON.parse(cleaned);
-
-        if (!Array.isArray(newQuestions) || newQuestions.length === 0) {
-          throw new Error("API geçerli bir soru dizisi döndürmedi.");
-        }
-
-        msgEl.textContent = `${newQuestions.length} soru üretildi, Firebase'e ekleniyor...`;
+        msgEl.textContent = `${allNewQuestions.length} soru üretildi, Firebase'e ekleniyor...`;
         const existingRes = await fetch(`${DB_URL}/gunluk_testler/${dateStr}.json`);
         const existingData = existingRes.ok ? await existingRes.json() : null;
         const currentList = (existingData && Array.isArray(existingData.sorular)) ? existingData.sorular : [];
 
-        const ts = Date.now();
-        const prepared = newQuestions.map((q, i) => ({
-          id: `${dateStr.replace(/-/g, '')}_${ts}_${i + 1}`,
-          ders: q.ders || ders,
-          soru: q.soru,
-          secenekler: q.secenekler,
-          dogruCevap: q.dogruCevap,
-          aciklama: q.aciklama || ""
-        }));
-
         const updatedDay = {
           baslik: `${dateStr} - Günlük LGS Test Programı`,
-          sorular: [...currentList, ...prepared]
+          sorular: [...currentList, ...allNewQuestions]
         };
 
         const putRes = await fetch(`${DB_URL}/gunluk_testler/${dateStr}.json`, {
@@ -332,7 +404,9 @@ Her soru nesnesi şu formatta olsun:
         if (!putRes.ok) throw new Error(`Firebase yazma hatası (${putRes.status})`);
 
         msgEl.style.color = 'var(--success)';
-        msgEl.textContent = `Başarılı! ${prepared.length} yeni ${ders} sorusu eklendi. (${dateStr} toplam soru sayısı: ${updatedDay.sorular.length})`;
+        msgEl.textContent = ders === 'LGS_DENEME'
+          ? `🏆 Başarılı! ${allNewQuestions.length} soruluk tam LGS Genel Denemesi eklendi. (${dateStr} toplam soru: ${updatedDay.sorular.length})`
+          : `Başarılı! ${allNewQuestions.length} yeni ${ders} sorusu eklendi. (${dateStr} toplam soru: ${updatedDay.sorular.length})`;
       } catch (err) {
         console.error(err);
         msgEl.style.color = 'var(--danger)';

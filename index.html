@@ -44,7 +44,7 @@
     }
     h1 { font-size: 1.4rem; margin: 0; }
     .controls { display: flex; gap: 8px; align-items: center; }
-    button {
+    button, .btn-link {
       cursor: pointer;
       border: 1px solid var(--border);
       background: var(--card);
@@ -54,8 +54,12 @@
       font-weight: 600;
       font-size: 0.9rem;
       transition: 0.15s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
-    button:hover { border-color: var(--primary); }
+    button:hover, .btn-link:hover { border-color: var(--primary); }
     .stats {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -187,7 +191,8 @@
       </div>
       <div class="controls">
         <button id="timer-btn" title="Kronometre Başlat/Durdur">⏱ 00:00</button>
-        <button id="theme-btn">🌙</button>
+        <button id="theme-btn" title="Tema Değiştir">🌙</button>
+        <a href="admin.html" class="btn-link" title="Veli Yönetim Paneli">⚙️ Admin</a>
       </div>
     </header>
 
@@ -228,7 +233,7 @@
   </div>
 
   <script>
-    const DB_URL = "https://taha-lgs-default-rtdb.firebaseio.com";
+    const DB_URL = "https://taha-lgs-default-rtdb.europe-west1.firebasedatabase.app";
 
     let currentTab = 'today';
     let selectedDate = new Date().toISOString().split('T')[0];
@@ -350,7 +355,7 @@
       if (questions.length === 0) {
         container.innerHTML = `<div class="card empty-state">${
           currentTab === 'today'
-            ? 'Bu tarih için Firebase üzerinde soru bulunamadı. Veli panelinden (<code>admin.html</code>) soru paketi yükleyebilirsiniz.'
+            ? 'Bu tarih için Firebase üzerinde soru bulunamadı. Sağ üstteki <strong>⚙️ Admin</strong> butonundan soru paketi yükleyebilirsiniz.'
             : 'Harika! Yanlış havuzunda bekleyen soru yok. 🎉'
         }</div>`;
         return;

@@ -18,8 +18,16 @@
     * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
     body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
     .container { max-width: 900px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
     h1 { font-size: 1.4rem; margin: 0 0 6px; }
-    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 20px; }
+    .subtitle { color: var(--muted); font-size: 0.85rem; word-break: break-all; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -37,7 +45,7 @@
       border: 1px solid var(--border);
       margin-top: 10px;
     }
-    button {
+    button, .btn-back {
       background: var(--primary);
       color: #fff;
       border: none;
@@ -46,8 +54,19 @@
       font-weight: 600;
       cursor: pointer;
       margin-top: 10px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.9rem;
     }
-    button:hover { opacity: 0.92; }
+    .btn-back {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      margin-top: 0;
+    }
+    button:hover, .btn-back:hover { opacity: 0.9; }
     .msg { margin-top: 10px; font-size: 0.9rem; font-weight: 600; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
     th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
@@ -58,8 +77,13 @@
 </head>
 <body>
   <div class="container">
-    <h1>🛠️ Taha LGS Veli Yönetim Paneli</h1>
-    <div class="subtitle">Bağlı Veritabanı: <code>https://taha-lgs-default-rtdb.firebaseio.com</code></div>
+    <header>
+      <div>
+        <h1>🛠️ Taha LGS Veli Yönetim Paneli</h1>
+        <div class="subtitle">Bağlı Veritabanı: <code>https://taha-lgs-default-rtdb.europe-west1.firebasedatabase.app</code></div>
+      </div>
+      <a href="index.html" class="btn-back">← Öğrenci Paneline Dön</a>
+    </header>
 
     <div class="card">
       <h2 style="font-size:1.1rem; margin:0 0 8px;">1. Toplu Soru Paketi Yükle (JSON)</h2>
@@ -94,7 +118,7 @@
   </div>
 
   <script>
-    const DB_URL = "https://taha-lgs-default-rtdb.firebaseio.com";
+    const DB_URL = "https://taha-lgs-default-rtdb.europe-west1.firebasedatabase.app";
 
     // JSON Yükleme
     document.getElementById('upload-btn').onclick = async () => {

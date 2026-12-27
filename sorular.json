@@ -1,0 +1,64 @@
+{
+  "2026-12-27": {
+    "baslik": "Pazar - Haftalık Tekrar ve Paragraf Günü",
+    "sorular": [
+      {
+        "id": "20261227_1",
+        "ders": "Türkçe (Paragraf)",
+        "soru": "Bir yazarın kalıcı olabilmesi, yalnızca yaşadığı dönemin sorunlarına ayna tutmasına değil, aynı zamanda bütün çağlara seslenebilen evrensel duyguları işlemesine bağlıdır. Bu parçaya göre bir yazarın kalıcı olmasının temel şartı nedir?",
+        "secenekler": {
+          "A": "Sadece kendi döneminin dilini kullanması",
+          "B": "Tüm çağlarda geçerli olabilecek insani temaları işlemesi",
+          "C": "Tarihi olayları olduğu gibi aktarması",
+          "D": "Günlük yaşamdan uzak durması"
+        },
+        "dogruCevap": "B",
+        "aciklama": "Parçada 'bütün çağlara seslenebilen evrensel duyguları işlemesine bağlıdır' ifadesi B seçeneğiyle doğrudan örtüşür."
+      },
+      {
+        "id": "20261227_2",
+        "ders": "Matematik",
+        "soru": "Bir marangoz elindeki 120 cm ve 168 cm uzunluğundaki iki farklı tahtayı hiç artmayacak şekilde eşit uzunlukta en büyük parçalara ayıracaktır. Her bir kesim işlemi 3 dakika sürdüğüne göre, tüm parçaları elde etmek için en az kaç dakika gerekir?",
+        "secenekler": {
+          "A": "24",
+          "B": "30",
+          "C": "36",
+          "D": "42"
+        },
+        "dogruCevap": "B",
+        "aciklama": "EBOB(120, 168) = 24 cm'dir. 120 / 24 = 5 parça (4 kesim), 168 / 24 = 7 parça (6 kesim). Toplam 10 kesim × 3 dk = 30 dakika sürer."
+      },
+      {
+        "id": "20261227_3",
+        "ders": "Fen Bilimleri",
+        "soru": "Aşağıdakilerden hangisi Dünya'nın eksen eğikliği ve Güneş etrafındaki dolanma hareketinin sonuçlarından biri değildir?",
+        "secenekler": {
+          "A": "Mevsimlerin oluşması",
+          "B": "Gündüz ve gece sürelerinin yıl içinde değişmesi",
+          "C": "Günlük sıcaklık farklarının oluşması",
+          "D": "Birim yüzeye düşen ışık enerjisi miktarının yıl içinde değişmesi"
+        },
+        "dogruCevap": "C",
+        "aciklama": "Günlük sıcaklık farkları Dünya'nın kendi ekseni etrafında dönmesinin (günlük hareket) sonucudur."
+      }
+    ]
+  },
+  "2026-12-28": {
+    "baslik": "Pazartesi - Sayısal Başlangıç",
+    "sorular": [
+      {
+        "id": "20261228_1",
+        "ders": "Matematik",
+        "soru": "2⁵ × 4⁻² × 8 işleminin sonucu aşağıdakilerden hangisidir?",
+        "secenekler": {
+          "A": "2",
+          "B": "4",
+          "C": "8",
+          "D": "16"
+        },
+        "dogruCevap": "D",
+        "aciklama": "Hepsini 2 tabanında yazalım: 2⁵ × 2⁻⁴ × 2³ = 2^(5 - 4 + 3) = 2⁴ = 16."
+      }
+    ]
+  }
+}

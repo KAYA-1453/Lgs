@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LGS Günlük Görev Paneli</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --border: #e2e8f0;
+    }
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #60a5fa;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
+      transition: background 0.2s, color 0.2s;
+    }
+    .container { max-width: 760px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    h1 { font-size: 1.4rem; margin: 0; }
+    .controls { display: flex; gap: 8px; align-items: center; }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: 0.15s;
+    }
+    button:hover { border-color: var(--primary); }
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+    }
+    button.primary:hover { background: var(--primary-hover); }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 14px;
+      border-radius: 12px;
+      text-align: center;
+    }
+    .stat-box .val { font-size: 1.4rem; font-weight: 700; color: var(--primary); }
+    .stat-box .lbl { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .progress-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .progress-bar-bg {
+      background: var(--border);
+      height: 10px;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .progress-bar-fill {
+      background: var(--success);
+      height: 100%;
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(37, 99, 235, 0.12);
+      color: var(--primary);
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .question-text { font-size: 1.05rem; line-height: 1.5; margin-bottom: 14px; }
+    .question-img { max-width: 100%; border-radius: 8px; margin-bottom: 14px; border: 1px solid var(--border); }
+    .options { display: grid; gap: 10px; }
+    .option-btn {
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 500;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .option-btn.correct {
+      background: rgba(22, 163, 74, 0.15);
+      border-color: var(--success);
+      color: var(--success);
+    }
+    .option-btn.wrong {
+      background: rgba(220, 38, 38, 0.15);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+    .explanation {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 8px;
+      background: rgba(37, 99, 235, 0.08);
+      font-size: 0.9rem;
+      line-height: 1.4;
+      display: none;
+    }
+    .date-picker-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    input[type="date"] {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 5px 8px;
+      border-radius: 6px;
+    }
+    .empty-state { text-align: center; padding: 30px 10px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🎯 LGS Günlük Test Paneli</h1>
+        <div id="day-title" style="font-size: 0.85rem; color: var(--muted); margin-top: 4px;">Yükleniyor...</div>
+      </div>
+      <div class="controls">
+        <button id="timer-btn" title="Kronometre Başlat/Durdur">⏱ 00:00</button>
+        <button id="theme-btn">🌙</button>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="val" id="stat-streak">0 Gün</div>
+        <div class="lbl">Çalışma Serisi</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" id="stat-correct">0</div>
+        <div class="lbl">Toplam Doğru</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" id="stat-wrong">0</div>
+        <div class="lbl">Yanlış Havuzu</div>
+      </div>
+    </div>
+
+    <div class="progress-wrap">
+      <div style="display:flex; justify-content:space-between; font-size:0.88rem; font-weight:600;">
+        <span>Günlük İlerleme</span>
+        <span id="progress-text">0 / 0 Soru</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progress-fill"></div>
+      </div>
+    </div>
+
+    <div class="date-picker-row">
+      <div class="tabs" style="margin:0;">
+        <button class="tab active" data-tab="today">Günün Testleri</button>
+        <button class="tab" data-tab="mistakes">Yanlışlarım</button>
+      </div>
+      <input type="date" id="date-select">
+    </div>
+
+    <main id="questions-container"></main>
+  </div>
+
+  <script>
+    // Yerel testler için yedek veri (GitHub Pages'te sorular.json okunur)
+    const FALLBACK_DATA = {
+      "2026-12-27": {
+        "baslik": "Pazar - Haftalık Tekrar ve Paragraf Günü (Önizleme)",
+        "sorular": [
+          {
+            "id": "20261227_1",
+            "ders": "Türkçe (Paragraf)",
+            "soru": "Bir yazarın kalıcı olabilmesi, yalnızca yaşadığı dönemin sorunlarına ayna tutmasına değil, aynı zamanda bütün çağlara seslenebilen evrensel duyguları işlemesine bağlıdır. Bu parçaya göre bir yazarın kalıcı olmasının temel şartı nedir?",
+            "secenekler": {
+              "A": "Sadece kendi döneminin dilini kullanması",
+              "B": "Tüm çağlarda geçerli olabilecek insani temaları işlemesi",
+              "C": "Tarihi olayları olduğu gibi aktarması",
+              "D": "Günlük yaşamdan uzak durması"
+            },
+            "dogruCevap": "B",
+            "aciklama": "Parçada 'bütün çağlara seslenebilen evrensel duyguları işlemesine bağlıdır' ifadesi B seçeneğiyle doğrudan örtüşür."
+          },
+          {
+            "id": "20261227_2",
+            "ders": "Matematik",
+            "soru": "Bir marangoz elindeki 120 cm ve 168 cm uzunluğundaki iki farklı tahtayı hiç artmayacak şekilde eşit uzunlukta en büyük parçalara ayıracaktır. Her bir kesim işlemi 3 dakika sürdüğüne göre, tüm parçaları elde etmek için en az kaç dakika gerekir?",
+            "secenekler": { "A": "24", "B": "30", "C": "36", "D": "42" },
+            "dogruCevap": "B",
+            "aciklama": "EBOB(120, 168) = 24 cm'dir. 120 / 24 = 5 parça (4 kesim), 168 / 24 = 7 parça (6 kesim). Toplam 10 kesim × 3 dk = 30 dakika sürer."
+          }
+        ]
+      }
+    };
+
+    // Uygulama Durumu (LocalStorage ile kalıcı)
+    let state = JSON.parse(localStorage.getItem('lgs_app_state')) || {
+      answered: {}, // { questionId: { choice: 'B', isCorrect: true, data: {...} } }
+      streak: 0,
+      lastStudyDate: null,
+      theme: 'light'
+    };
+
+    let allData = {};
+    let currentTab = 'today';
+    let selectedDate = new Date().toISOString().split('T')[0];
+
+    // Tema Ayarı
+    if (state.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    document.getElementById('theme-btn').onclick = () => {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+      state.theme = isDark ? 'light' : 'dark';
+      saveState();
+    };
+
+    // Kronometre
+    let timerSeconds = 0, timerInterval = null;
+    const timerBtn = document.getElementById('timer-btn');
+    timerBtn.onclick = () => {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      } else {
+        timerInterval = setInterval(() => {
+          timerSeconds++;
+          const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+          const s = String(timerSeconds % 60).padStart(2, '0');
+          timerBtn.textContent = `⏸ ${m}:${s}`;
+        }, 1000);
+      }
+    };
+
+    function saveState() {
+      localStorage.setItem('lgs_app_state', JSON.stringify(state));
+      updateStats();
+    }
+
+    function updateStats() {
+      const values = Object.values(state.answered);
+      const correctCount = values.filter(v => v.isCorrect).length;
+      const wrongCount = values.filter(v => !v.isCorrect).length;
+      document.getElementById('stat-correct').textContent = correctCount;
+      document.getElementById('stat-wrong').textContent = wrongCount;
+      document.getElementById('stat-streak').textContent = `${state.streak} Gün`;
+    }
+
+    // Sekme Geçişleri
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTab = btn.dataset.tab;
+        render();
+      };
+    });
+
+    const dateInput = document.getElementById('date-select');
+    dateInput.value = selectedDate;
+    dateInput.onchange = (e) => {
+      selectedDate = e.target.value;
+      currentTab = 'today';
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'today'));
+      render();
+    };
+
+    async function loadData() {
+      try {
+        const res = await fetch('sorular.json');
+        if (!res.ok) throw new Error('JSON bulunamadı');
+        allData = await res.json();
+      } catch (err) {
+        console.warn('Yerel mod: sorular.json okunamadı, yedek veri kullanılıyor.');
+        allData = FALLBACK_DATA;
+        if (!allData[selectedDate]) selectedDate = Object.keys(FALLBACK_DATA)[0];
+        dateInput.value = selectedDate;
+      }
+      updateStats();
+      render();
+    }
+
+    function render() {
+      const container = document.getElementById('questions-container');
+      container.innerHTML = '';
+
+      let questions = [];
+      if (currentTab === 'today') {
+        const dayObj = allData[selectedDate];
+        document.getElementById('day-title').textContent = dayObj ? dayObj.baslik : `${selectedDate} için soru eklenmemiş`;
+        questions = dayObj ? dayObj.sorular : [];
+
+        // İlerleme çubuğu güncelle
+        const solvedToday = questions.filter(q => state.answered[q.id]).length;
+        const pct = questions.length ? Math.round((solvedToday / questions.length) * 100) : 0;
+        document.getElementById('progress-text').textContent = `${solvedToday} / ${questions.length} Soru (%${pct})`;
+        document.getElementById('progress-fill').style.width = `${pct}%`;
+      } else {
+        document.getElementById('day-title').textContent = 'Yanlış Yapılan Sorular (Tekrar Listesi)';
+        questions = Object.values(state.answered)
+          .filter(v => !v.isCorrect && v.data)
+          .map(v => v.data);
+      }
+
+      if (questions.length === 0) {
+        container.innerHTML = `<div class="card empty-state">${
+          currentTab === 'today'
+            ? 'Bu tarih için henüz soru tanımlanmamış. Başka bir tarih seçebilir veya <code>sorular.json</code> dosyasına yeni sorular ekleyebilirsiniz.'
+            : 'Harika! Yanlış havuzunda bekleyen soru yok. 🎉'
+        }</div>`;
+        return;
+      }
+
+      questions.forEach((q, idx) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const prevAnswer = state.answered[q.id];
+        const imgHtml = q.gorsel ? `<img src="${q.gorsel}" class="question-img" alt="Soru Görseli">` : '';
+
+        card.innerHTML = `
+          <div class="badge">${idx + 1}. Soru • ${q.ders}</div>
+          <div class="question-text">${q.soru}</div>
+          ${imgHtml}
+          <div class="options"></div>
+          <div class="explanation"><strong>Çözüm:</strong> ${q.aciklama || 'Açıklama eklenmemiş.'}</div>
+        `;
+
+        const optionsDiv = card.querySelector('.options');
+        const expDiv = card.querySelector('.explanation');
+
+        Object.entries(q.secenekler).forEach(([key, val]) => {
+          const btn = document.createElement('button');
+          btn.className = 'option-btn';
+          btn.innerHTML = `<strong>${key})</strong> <span>${val}</span>`;
+
+          if (currentTab === 'today' && prevAnswer) {
+            btn.disabled = true;
+            if (key === q.dogruCevap) btn.classList.add('correct');
+            else if (key === prevAnswer.choice && !prevAnswer.isCorrect) btn.classList.add('wrong');
+            expDiv.style.display = 'block';
+          }
+
+          btn.onclick = () => {
+            const isCorrect = key === q.dogruCevap;
+            state.answered[q.id] = { choice: key, isCorrect, data: q };
+
+            const todayStr = new Date().toISOString().split('T')[0];
+            if (state.lastStudyDate !== todayStr) {
+              state.streak += 1;
+              state.lastStudyDate = todayStr;
+            }
+            saveState();
+
+            optionsDiv.querySelectorAll('button').forEach(b => b.disabled = true);
+            if (isCorrect) {
+              btn.classList.add('correct');
+            } else {
+              btn.classList.add('wrong');
+              optionsDiv.querySelectorAll('button').forEach(b => {
+                if (b.textContent.startsWith(q.dogruCevap + ')')) b.classList.add('correct');
+              });
+            }
+            expDiv.style.display = 'block';
+            render();
+          };
+
+          optionsDiv.appendChild(btn);
+        });
+
+        container.appendChild(card);
+      });
+    }
+
+    loadData();
+  </script>
+</body>
+</html>

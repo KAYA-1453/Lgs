@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Taha LGS Veli Yönetim Paneli</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { font-size: 1.4rem; margin: 0 0 6px; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    textarea {
+      width: 100%;
+      height: 220px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-top: 10px;
+    }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    button:hover { opacity: 0.92; }
+    .msg { margin-top: 10px; font-size: 0.9rem; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .badge-ok { color: var(--success); font-weight: 700; }
+    .badge-err { color: var(--danger); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🛠️ Taha LGS Veli Yönetim Paneli</h1>
+    <div class="subtitle">Bağlı Veritabanı: <code>https://taha-lgs-default-rtdb.firebaseio.com</code></div>
+
+    <div class="card">
+      <h2 style="font-size:1.1rem; margin:0 0 8px;">1. Toplu Soru Paketi Yükle (JSON)</h2>
+      <p style="font-size:0.85rem; color:var(--muted); margin:0;">
+        Aşağıdaki kutuya hazırladığınız JSON paketini yapıştırıp <strong>"Firebase'e Yükle"</strong> butonuna basın.
+      </p>
+      <textarea id="json-input" placeholder='{ "2026-12-27": { "baslik": "...", "sorular": [...] } }'></textarea>
+      <button id="upload-btn">🚀 Firebase'e Yükle</button>
+      <div class="msg" id="upload-msg"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2 style="font-size:1.1rem; margin:0;">2. Öğrenci Çözüm Özeti (Tarih Bazlı)</h2>
+        <button id="refresh-btn" style="margin:0; padding:6px 12px; font-size:0.82rem;">↻ Yenile</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Tarih</th>
+            <th>Çözülen</th>
+            <th>Doğru</th>
+            <th>Yanlış</th>
+            <th>Başarı (%)</th>
+          </tr>
+        </thead>
+        <tbody id="summary-body">
+          <tr><td colspan="5" style="color:var(--muted);">Yükleniyor...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const DB_URL = "https://taha-lgs-default-rtdb.firebaseio.com";
+
+    // JSON Yükleme
+    document.getElementById('upload-btn').onclick = async () => {
+      const msgEl = document.getElementById('upload-msg');
+      msgEl.style.color = 'var(--muted)';
+      msgEl.textContent = 'Yükleniyor...';
+      try {
+        const raw = document.getElementById('json-input').value.trim();
+        const parsed = JSON.parse(raw);
+        const dates = Object.keys(parsed);
+        for (const dateStr of dates) {
+          const res = await fetch(`${DB_URL}/gunluk_testler/${dateStr}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(parsed[dateStr])
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status} - Yazma izni hatası`);
+        }
+        msgEl.style.color = 'var(--success)';
+        msgEl.textContent = `Başarılı! ${dates.length} günlük soru paketi Firebase'e yüklendi.`;
+      } catch (err) {
+        msgEl.style.color = 'var(--danger)';
+        msgEl.textContent = `Hata: ${err.message}`;
+      }
+    };
+
+    // Çözüm Özeti Yükleme
+    async function loadSummary() {
+      const tbody = document.getElementById('summary-body');
+      try {
+        const res = await fetch(`${DB_URL}/cozumler.json`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const byDate = {};
+        if (data) {
+          Object.values(data).forEach(d => {
+            const dt = d.date || 'Bilinmiyor';
+            if (!byDate[dt]) byDate[dt] = { total: 0, correct: 0, wrong: 0 };
+            byDate[dt].total++;
+            if (d.isCorrect) byDate[dt].correct++;
+            else byDate[dt].wrong++;
+          });
+        }
+
+        const sortedDates = Object.keys(byDate).sort().reverse();
+        if (sortedDates.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Henüz çözülmüş soru yok.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = sortedDates.map(dt => {
+          const row = byDate[dt];
+          const pct = Math.round((row.correct / row.total) * 100);
+          return `
+            <tr>
+              <td><strong>${dt}</strong></td>
+              <td>${row.total}</td>
+              <td class="badge-ok">${row.correct}</td>
+              <td class="badge-err">${row.wrong}</td>
+              <td>%${pct}</td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="5" class="badge-err">Hata: ${err.message}</td></tr>`;
+      }
+    }
+
+    document.getElementById('refresh-btn').onclick = loadSummary;
+    loadSummary();
+  </script>
+</body>
+</html>

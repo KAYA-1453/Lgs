@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LGS Günlük Görev Paneli</title>
+  <title>Taha LGS Günlük Görev Paneli</title>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -56,12 +56,6 @@
       transition: 0.15s;
     }
     button:hover { border-color: var(--primary); }
-    button.primary {
-      background: var(--primary);
-      color: #fff;
-      border: none;
-    }
-    button.primary:hover { background: var(--primary-hover); }
     .stats {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -159,25 +153,37 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 12px;
-      font-size: 0.9rem;
-      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 10px;
     }
     input[type="date"] {
       background: var(--card);
       color: var(--text);
       border: 1px solid var(--border);
-      padding: 5px 8px;
+      padding: 6px 10px;
       border-radius: 6px;
     }
     .empty-state { text-align: center; padding: 30px 10px; color: var(--muted); }
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      margin-right: 6px;
+    }
+    .status-dot.online { background: var(--success); }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
       <div>
-        <h1>🎯 LGS Günlük Test Paneli</h1>
-        <div id="day-title" style="font-size: 0.85rem; color: var(--muted); margin-top: 4px;">Yükleniyor...</div>
+        <h1>🎯 Taha LGS Günlük Test Paneli</h1>
+        <div style="font-size: 0.85rem; color: var(--muted); margin-top: 4px;">
+          <span class="status-dot" id="conn-dot"></span>
+          <span id="day-title">Firebase'e bağlanılıyor...</span>
+        </div>
       </div>
       <div class="controls">
         <button id="timer-btn" title="Kronometre Başlat/Durdur">⏱ 00:00</button>
@@ -187,10 +193,6 @@
 
     <div class="stats">
       <div class="stat-box">
-        <div class="val" id="stat-streak">0 Gün</div>
-        <div class="lbl">Çalışma Serisi</div>
-      </div>
-      <div class="stat-box">
         <div class="val" id="stat-correct">0</div>
         <div class="lbl">Toplam Doğru</div>
       </div>
@@ -198,11 +200,15 @@
         <div class="val" id="stat-wrong">0</div>
         <div class="lbl">Yanlış Havuzu</div>
       </div>
+      <div class="stat-box">
+        <div class="val" id="stat-total">0</div>
+        <div class="lbl">Çözülen Soru</div>
+      </div>
     </div>
 
     <div class="progress-wrap">
       <div style="display:flex; justify-content:space-between; font-size:0.88rem; font-weight:600;">
-        <span>Günlük İlerleme</span>
+        <span>Günün İlerlemesi</span>
         <span id="progress-text">0 / 0 Soru</span>
       </div>
       <div class="progress-bar-bg">
@@ -222,55 +228,21 @@
   </div>
 
   <script>
-    // Yerel testler için yedek veri (GitHub Pages'te sorular.json okunur)
-    const FALLBACK_DATA = {
-      "2026-12-27": {
-        "baslik": "Pazar - Haftalık Tekrar ve Paragraf Günü (Önizleme)",
-        "sorular": [
-          {
-            "id": "20261227_1",
-            "ders": "Türkçe (Paragraf)",
-            "soru": "Bir yazarın kalıcı olabilmesi, yalnızca yaşadığı dönemin sorunlarına ayna tutmasına değil, aynı zamanda bütün çağlara seslenebilen evrensel duyguları işlemesine bağlıdır. Bu parçaya göre bir yazarın kalıcı olmasının temel şartı nedir?",
-            "secenekler": {
-              "A": "Sadece kendi döneminin dilini kullanması",
-              "B": "Tüm çağlarda geçerli olabilecek insani temaları işlemesi",
-              "C": "Tarihi olayları olduğu gibi aktarması",
-              "D": "Günlük yaşamdan uzak durması"
-            },
-            "dogruCevap": "B",
-            "aciklama": "Parçada 'bütün çağlara seslenebilen evrensel duyguları işlemesine bağlıdır' ifadesi B seçeneğiyle doğrudan örtüşür."
-          },
-          {
-            "id": "20261227_2",
-            "ders": "Matematik",
-            "soru": "Bir marangoz elindeki 120 cm ve 168 cm uzunluğundaki iki farklı tahtayı hiç artmayacak şekilde eşit uzunlukta en büyük parçalara ayıracaktır. Her bir kesim işlemi 3 dakika sürdüğüne göre, tüm parçaları elde etmek için en az kaç dakika gerekir?",
-            "secenekler": { "A": "24", "B": "30", "C": "36", "D": "42" },
-            "dogruCevap": "B",
-            "aciklama": "EBOB(120, 168) = 24 cm'dir. 120 / 24 = 5 parça (4 kesim), 168 / 24 = 7 parça (6 kesim). Toplam 10 kesim × 3 dk = 30 dakika sürer."
-          }
-        ]
-      }
-    };
+    const DB_URL = "https://taha-lgs-default-rtdb.firebaseio.com";
 
-    // Uygulama Durumu (LocalStorage ile kalıcı)
-    let state = JSON.parse(localStorage.getItem('lgs_app_state')) || {
-      answered: {}, // { questionId: { choice: 'B', isCorrect: true, data: {...} } }
-      streak: 0,
-      lastStudyDate: null,
-      theme: 'light'
-    };
-
-    let allData = {};
     let currentTab = 'today';
     let selectedDate = new Date().toISOString().split('T')[0];
+    let dayQuestions = [];
+    let answeredMap = {};
 
     // Tema Ayarı
-    if (state.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    if (localStorage.getItem('lgs_theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
     document.getElementById('theme-btn').onclick = () => {
       const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
       document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
-      state.theme = isDark ? 'light' : 'dark';
-      saveState();
+      localStorage.setItem('lgs_theme', isDark ? 'light' : 'dark');
     };
 
     // Kronometre
@@ -290,21 +262,7 @@
       }
     };
 
-    function saveState() {
-      localStorage.setItem('lgs_app_state', JSON.stringify(state));
-      updateStats();
-    }
-
-    function updateStats() {
-      const values = Object.values(state.answered);
-      const correctCount = values.filter(v => v.isCorrect).length;
-      const wrongCount = values.filter(v => !v.isCorrect).length;
-      document.getElementById('stat-correct').textContent = correctCount;
-      document.getElementById('stat-wrong').textContent = wrongCount;
-      document.getElementById('stat-streak').textContent = `${state.streak} Gün`;
-    }
-
-    // Sekme Geçişleri
+    // Sekmeler
     document.querySelectorAll('.tab').forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
@@ -316,26 +274,60 @@
 
     const dateInput = document.getElementById('date-select');
     dateInput.value = selectedDate;
-    dateInput.onchange = (e) => {
+    dateInput.onchange = async (e) => {
       selectedDate = e.target.value;
       currentTab = 'today';
       document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'today'));
+      await loadDayQuestions(selectedDate);
       render();
     };
 
-    async function loadData() {
-      try {
-        const res = await fetch('sorular.json');
-        if (!res.ok) throw new Error('JSON bulunamadı');
-        allData = await res.json();
-      } catch (err) {
-        console.warn('Yerel mod: sorular.json okunamadı, yedek veri kullanılıyor.');
-        allData = FALLBACK_DATA;
-        if (!allData[selectedDate]) selectedDate = Object.keys(FALLBACK_DATA)[0];
-        dateInput.value = selectedDate;
-      }
+    async function loadAllAnswers() {
+      const res = await fetch(`${DB_URL}/cozumler.json`);
+      if (!res.ok) throw new Error("Firebase okuma izni yok veya bağlantı hatası.");
+      const data = await res.json();
+      answeredMap = data || {};
       updateStats();
-      render();
+    }
+
+    async function loadDayQuestions(dateStr) {
+      const res = await fetch(`${DB_URL}/gunluk_testler/${dateStr}.json`);
+      if (!res.ok) throw new Error("Firebase okuma hatası.");
+      const data = await res.json();
+      if (data) {
+        document.getElementById('day-title').textContent = data.baslik || `${dateStr} Testi`;
+        dayQuestions = data.sorular || [];
+      } else {
+        document.getElementById('day-title').textContent = `${dateStr} için henüz soru eklenmemiş`;
+        dayQuestions = [];
+      }
+    }
+
+    function updateStats() {
+      const values = Object.values(answeredMap);
+      const correctCount = values.filter(v => v.isCorrect).length;
+      const wrongCount = values.filter(v => !v.isCorrect).length;
+      document.getElementById('stat-correct').textContent = correctCount;
+      document.getElementById('stat-wrong').textContent = wrongCount;
+      document.getElementById('stat-total').textContent = values.length;
+    }
+
+    async function saveAnswer(q, choice, isCorrect) {
+      const payload = {
+        choice,
+        isCorrect,
+        date: selectedDate,
+        ders: q.ders || "Genel",
+        answeredAt: new Date().toISOString(),
+        data: q
+      };
+      answeredMap[q.id] = payload;
+      updateStats();
+      await fetch(`${DB_URL}/cozumler/${q.id}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
     }
 
     function render() {
@@ -344,18 +336,13 @@
 
       let questions = [];
       if (currentTab === 'today') {
-        const dayObj = allData[selectedDate];
-        document.getElementById('day-title').textContent = dayObj ? dayObj.baslik : `${selectedDate} için soru eklenmemiş`;
-        questions = dayObj ? dayObj.sorular : [];
-
-        // İlerleme çubuğu güncelle
-        const solvedToday = questions.filter(q => state.answered[q.id]).length;
+        questions = dayQuestions;
+        const solvedToday = questions.filter(q => answeredMap[q.id]).length;
         const pct = questions.length ? Math.round((solvedToday / questions.length) * 100) : 0;
         document.getElementById('progress-text').textContent = `${solvedToday} / ${questions.length} Soru (%${pct})`;
         document.getElementById('progress-fill').style.width = `${pct}%`;
       } else {
-        document.getElementById('day-title').textContent = 'Yanlış Yapılan Sorular (Tekrar Listesi)';
-        questions = Object.values(state.answered)
+        questions = Object.values(answeredMap)
           .filter(v => !v.isCorrect && v.data)
           .map(v => v.data);
       }
@@ -363,7 +350,7 @@
       if (questions.length === 0) {
         container.innerHTML = `<div class="card empty-state">${
           currentTab === 'today'
-            ? 'Bu tarih için henüz soru tanımlanmamış. Başka bir tarih seçebilir veya <code>sorular.json</code> dosyasına yeni sorular ekleyebilirsiniz.'
+            ? 'Bu tarih için Firebase üzerinde soru bulunamadı. Veli panelinden (<code>admin.html</code>) soru paketi yükleyebilirsiniz.'
             : 'Harika! Yanlış havuzunda bekleyen soru yok. 🎉'
         }</div>`;
         return;
@@ -372,8 +359,7 @@
       questions.forEach((q, idx) => {
         const card = document.createElement('div');
         card.className = 'card';
-
-        const prevAnswer = state.answered[q.id];
+        const prevAnswer = answeredMap[q.id];
         const imgHtml = q.gorsel ? `<img src="${q.gorsel}" class="question-img" alt="Soru Görseli">` : '';
 
         card.innerHTML = `
@@ -399,17 +385,8 @@
             expDiv.style.display = 'block';
           }
 
-          btn.onclick = () => {
+          btn.onclick = async () => {
             const isCorrect = key === q.dogruCevap;
-            state.answered[q.id] = { choice: key, isCorrect, data: q };
-
-            const todayStr = new Date().toISOString().split('T')[0];
-            if (state.lastStudyDate !== todayStr) {
-              state.streak += 1;
-              state.lastStudyDate = todayStr;
-            }
-            saveState();
-
             optionsDiv.querySelectorAll('button').forEach(b => b.disabled = true);
             if (isCorrect) {
               btn.classList.add('correct');
@@ -420,6 +397,7 @@
               });
             }
             expDiv.style.display = 'block';
+            await saveAnswer(q, key, isCorrect);
             render();
           };
 
@@ -430,7 +408,20 @@
       });
     }
 
-    loadData();
+    async function init() {
+      try {
+        await loadAllAnswers();
+        await loadDayQuestions(selectedDate);
+        document.getElementById('conn-dot').classList.add('online');
+        render();
+      } catch (err) {
+        console.error(err);
+        document.getElementById('day-title').textContent = 'Bağlantı hatası! Firebase Realtime Database Kurallarını kontrol edin.';
+        document.getElementById('questions-container').innerHTML = `<div class="card empty-state">Hata: ${err.message}</div>`;
+      }
+    }
+
+    init();
   </script>
 </body>
 </html>

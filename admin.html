@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Taha LGS Veli Yönetim Paneli (Groq + Gemini)</title>
+  <title>Taha LGS Veli Yönetim Paneli (Groq Otomatik + Gemini)</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -99,6 +99,8 @@
       display: none;
       line-height: 1.45;
     }
+    .model-row { display: flex; gap: 6px; align-items: center; }
+    .model-row select { flex: 1; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
     th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; }
@@ -148,7 +150,7 @@
     <div class="card ai-card">
       <h2>2. ✨ Tek Tıkla LGS Soru / Genel Deneme Üret ve Firebase'e Ekle</h2>
       <p style="font-size:0.84rem; color:var(--muted); margin:0 0 12px;">
-        Seçtiğiniz günün mevcut sorularını silmeden <strong>üzerine yeni testler ekler</strong>. Hız sınırı (429/503) gelirse otomatik bekleyip tekrar dener.
+        Groq seçiliyken hesabınızda gerçekten açık olan tüm aktif modeller otomatik çekilir. Seçtiğiniz günün mevcut sorularını silmeden <strong>üzerine yeni testler ekler</strong>.
       </p>
 
       <div class="grid-2">
@@ -160,8 +162,12 @@
           </select>
         </div>
         <div>
-          <label for="ai-model">Model</label>
-          <select id="ai-model"></select>
+          <label for="ai-model">Model (Otomatik Güncel)</label>
+          <div class="model-row">
+            <select id="ai-model"></select>
+            <button id="refresh-models-btn" class="btn-sm" title="Aktif modelleri yeniden çek" style="background:var(--card); color:var(--text); border:1px solid var(--border); padding:9px 10px;">↻</button>
+          </div>
+          <div id="model-status" style="font-size:0.75rem; color:var(--muted); margin-top:4px;"></div>
         </div>
         <div>
           <label for="ai-date">Tarih</label>
@@ -245,11 +251,12 @@
     const GROQ_KEY_STORAGE = "taha_lgs_groq_api_key";
     const GEMINI_KEY_STORAGE = "taha_lgs_gemini_api_key";
 
-    const PROVIDER_MODELS = {
+    // Yedek (Fallback) modeller — API anahtarı henüz girilmemişse veya liste çekilemezse kullanılır
+    const FALLBACK_MODELS = {
       groq: [
-        { value: "llama-3.3-70b-versatile", label: "Llama 3.3 70B (En Kaliteli / Önerilen)" },
-        { value: "llama-3.1-8b-instant", label: "Llama 3.1 8B (Ultra Hızlı)" },
-        { value: "qwen/qwen3-32b", label: "Qwen 3 32B" }
+        { value: "openai/gpt-oss-120b", label: "openai/gpt-oss-120b (En Kaliteli / Önerilen)" },
+        { value: "openai/gpt-oss-20b", label: "openai/gpt-oss-20b (Ultra Hızlı)" },
+        { value: "qwen/qwen3.8-27b", label: "qwen/qwen3.8-27b (Alternatif)" }
       ],
       gemini: [
         { value: "gemini-flash-latest", label: "Gemini Flash (Otomatik / En Güncel)" },
@@ -294,19 +301,113 @@
       document.getElementById('key-msg').textContent = 'Gemini API anahtarı kayıtlı.';
     }
 
+    // Sağlayıcı & Model & Ders UI Elementleri
+    const providerSelect = document.getElementById('ai-provider');
+    const modelSelect = document.getElementById('ai-model');
+    const modelStatus = document.getElementById('model-status');
+    const dersSelect = document.getElementById('ai-ders');
+    const countWrap = document.getElementById('count-wrap');
+    const denemeInfo = document.getElementById('deneme-info');
+    const genBtn = document.getElementById('ai-generate-btn');
+
+    // Groq hesabındaki aktif ve soru üretimine uygun tüm modelleri otomatik çek
+    async function fetchGroqActiveModels(apiKey) {
+      const res = await fetch("https://api.groq.com/openai/v1/models", {
+        headers: { "Authorization": `Bearer ${apiKey}` }
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const all = Array.isArray(json.data) ? json.data : [];
+
+      // Ses (whisper), güvenlik filtresi (guard/safeguard), orpheus (TTS) gibi metin/soru üretmeyen modelleri ele
+      const excludedPatterns = ["whisper", "guard", "safeguard", "orpheus", "tts", "audio", "moderation", "embed"];
+      const filtered = all
+        .filter(m => m && m.id && m.active !== false)
+        .filter(m => !excludedPatterns.some(pat => m.id.toLowerCase().includes(pat)))
+        .map(m => m.id)
+        .sort((a, b) => {
+          // gpt-oss-120b ve gpt-oss-20b varsa en üste al
+          const priority = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"];
+          const ia = priority.indexOf(a);
+          const ib = priority.indexOf(b);
+          if (ia !== -1 && ib !== -1) return ia - ib;
+          if (ia !== -1) return -1;
+          if (ib !== -1) return 1;
+          return a.localeCompare(b);
+        });
+
+      return filtered.map(id => ({ value: id, label: id }));
+    }
+
+    async function populateModels() {
+      const p = providerSelect.value;
+      genBtn.classList.toggle('gemini-mode', p === 'gemini');
+      updateModeUI();
+
+      if (p === 'gemini') {
+        modelSelect.innerHTML = FALLBACK_MODELS.gemini
+          .map(m => `<option value="${m.value}">${m.label}</option>`)
+          .join('');
+        modelStatus.textContent = "Gemini otomatik güncel modeller";
+        return;
+      }
+
+      const groqKey = localStorage.getItem(GROQ_KEY_STORAGE) || document.getElementById('groq-key-input').value.trim();
+      if (!groqKey) {
+        modelSelect.innerHTML = FALLBACK_MODELS.groq
+          .map(m => `<option value="${m.value}">${m.label}</option>`)
+          .join('');
+        modelStatus.style.color = "var(--muted)";
+        modelStatus.textContent = "Groq anahtarı kaydedilince hesabınızdaki tüm aktif modeller otomatik çekilir.";
+        return;
+      }
+
+      modelStatus.style.color = "var(--muted)";
+      modelStatus.textContent = "Aktif modeller Groq'tan çekiliyor...";
+      try {
+        const models = await fetchGroqActiveModels(groqKey);
+        if (models.length === 0) throw new Error("Uygun model bulunamadı");
+        modelSelect.innerHTML = models
+          .map(m => `<option value="${m.value}">${m.label}</option>`)
+          .join('');
+        modelStatus.style.color = "var(--success)";
+        modelStatus.textContent = `✓ Hesabınızda açık ${models.length} aktif model yüklendi.`;
+      } catch (err) {
+        modelSelect.innerHTML = FALLBACK_MODELS.groq
+          .map(m => `<option value="${m.value}">${m.label}</option>`)
+          .join('');
+        modelStatus.style.color = "var(--warn)";
+        modelStatus.textContent = `Otomatik liste alınamadı (${err.message}), yedek liste gösteriliyor.`;
+      }
+    }
+
+    function updateModeUI() {
+      const isDeneme = dersSelect.value === 'LGS_DENEME';
+      const pLabel = providerSelect.value === 'groq' ? '⚡ Groq' : '✨ Gemini';
+      countWrap.style.display = isDeneme ? 'none' : 'block';
+      denemeInfo.style.display = isDeneme ? 'block' : 'none';
+      genBtn.textContent = isDeneme
+        ? `🏆 ${pLabel} ile Gerçek LGS Genel Deneme Üret (90 Soru)`
+        : `${pLabel} ile Soru Üret ve Firebase'e Ekle`;
+    }
+
     // Anahtar Kaydetme
-    document.getElementById('save-groq-btn').onclick = () => {
+    document.getElementById('save-groq-btn').onclick = async () => {
       const val = document.getElementById('groq-key-input').value.trim();
       const msg = document.getElementById('groq-key-msg');
       if (!val) {
         localStorage.removeItem(GROQ_KEY_STORAGE);
         msg.style.color = 'var(--muted)';
         msg.textContent = 'Groq anahtarı silindi.';
+        populateModels();
         return;
       }
       localStorage.setItem(GROQ_KEY_STORAGE, val);
       msg.style.color = 'var(--success)';
-      msg.textContent = 'Groq API anahtarı kaydedildi!';
+      msg.textContent = 'Groq API anahtarı kaydedildi! Aktif modeller güncelleniyor...';
+      if (providerSelect.value === 'groq') {
+        await populateModels();
+      }
     };
 
     document.getElementById('save-key-btn').onclick = () => {
@@ -323,33 +424,7 @@
       msg.textContent = 'Gemini API anahtarı kaydedildi!';
     };
 
-    // Sağlayıcı & Model & Ders UI Güncelleme
-    const providerSelect = document.getElementById('ai-provider');
-    const modelSelect = document.getElementById('ai-model');
-    const dersSelect = document.getElementById('ai-ders');
-    const countWrap = document.getElementById('count-wrap');
-    const denemeInfo = document.getElementById('deneme-info');
-    const genBtn = document.getElementById('ai-generate-btn');
-
-    function populateModels() {
-      const p = providerSelect.value;
-      modelSelect.innerHTML = PROVIDER_MODELS[p]
-        .map(m => `<option value="${m.value}">${m.label}</option>`)
-        .join('');
-      genBtn.classList.toggle('gemini-mode', p === 'gemini');
-      updateModeUI();
-    }
-
-    function updateModeUI() {
-      const isDeneme = dersSelect.value === 'LGS_DENEME';
-      const pLabel = providerSelect.value === 'groq' ? '⚡ Groq' : '✨ Gemini';
-      countWrap.style.display = isDeneme ? 'none' : 'block';
-      denemeInfo.style.display = isDeneme ? 'block' : 'none';
-      genBtn.textContent = isDeneme
-        ? `🏆 ${pLabel} ile Gerçek LGS Genel Deneme Üret (90 Soru)`
-        : `${pLabel} ile Soru Üret ve Firebase'e Ekle`;
-    }
-
+    document.getElementById('refresh-models-btn').onclick = populateModels;
     providerSelect.onchange = populateModels;
     dersSelect.onchange = updateModeUI;
     populateModels();

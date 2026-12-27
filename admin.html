@@ -153,9 +153,18 @@
           </select>
         </div>
         <div>
-          <label for="ai-konu">Konu / Odak (İsteğe Bağlı)</label>
-          <input type="text" id="ai-konu" placeholder="Örn: Üslü İfadeler, Basınç, Anlam...">
+          <label for="ai-model">Gemini Modeli</label>
+          <select id="ai-model">
+            <option value="gemini-flash-latest" selected>Gemini Flash (Otomatik / En Güncel)</option>
+            <option value="gemini-pro-latest">Gemini Pro (Otomatik / En Güçlü)</option>
+            <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+          </select>
         </div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <label for="ai-konu">Konu / Odak (İsteğe Bağlı)</label>
+        <input type="text" id="ai-konu" placeholder="Örn: Üslü İfadeler, Basınç, Anlam...">
       </div>
 
       <button id="ai-generate-btn" class="ai-btn">✨ Yapay Zeka ile Soru Üret ve Firebase'e Ekle</button>
@@ -239,6 +248,7 @@
       const dateStr = document.getElementById('ai-date').value;
       const ders = document.getElementById('ai-ders').value;
       const count = Number(document.getElementById('ai-count').value);
+      const model = document.getElementById('ai-model').value;
       const konu = document.getElementById('ai-konu').value.trim();
 
       if (!dateStr) {
@@ -249,7 +259,7 @@
 
       btn.disabled = true;
       msgEl.style.color = 'var(--muted)';
-      msgEl.textContent = `Gemini ile ${count} adet ${ders} sorusu üretiliyor, lütfen bekleyin...`;
+      msgEl.textContent = `${model} ile ${count} adet ${ders} sorusu üretiliyor, lütfen bekleyin...`;
 
       const prompt = `Sen 8. sınıf Türkiye LGS (Liselere Geçiş Sistemi) soru yazarısın.
 Ders: ${ders}
@@ -266,7 +276,7 @@ Her soru nesnesi şu formatta olsun:
 }`;
 
       try {
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const aiRes = await fetch(apiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -281,7 +291,7 @@ Her soru nesnesi şu formatta olsun:
 
         if (!aiRes.ok) {
           const errText = await aiRes.text();
-          throw new Error(`Gemini API Hatası (${aiRes.status}): ${errText.slice(0, 150)}`);
+          throw new Error(`Gemini API Hatası (${aiRes.status}): ${errText.slice(0, 180)}`);
         }
 
         const aiData = await aiRes.json();
@@ -293,7 +303,6 @@ Her soru nesnesi şu formatta olsun:
           throw new Error("API geçerli bir soru dizisi döndürmedi.");
         }
 
-        // Mevcut günün verisini Firebase'den çek (üzerine eklemek için)
         msgEl.textContent = `${newQuestions.length} soru üretildi, Firebase'e ekleniyor...`;
         const existingRes = await fetch(`${DB_URL}/gunluk_testler/${dateStr}.json`);
         const existingData = existingRes.ok ? await existingRes.json() : null;

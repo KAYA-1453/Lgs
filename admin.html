@@ -120,6 +120,20 @@
       white-space: pre-wrap;
     }
   </style>
+  <script>
+    (function() {
+      const DOGRU_PIN = "1453"; // İsterseniz buradaki şifreyi değiştirebilirsiniz
+      if (sessionStorage.getItem("taha_admin_ok") !== "1") {
+        const girilen = prompt("Veli Paneli Giriş PIN'i:");
+        if (girilen === DOGRU_PIN) {
+          sessionStorage.setItem("taha_admin_ok", "1");
+        } else {
+          document.documentElement.innerHTML = "<h2 style='font-family:sans-serif;text-align:center;margin-top:60px;color:#dc2626;'>Yetkisiz giriş.</h2>";
+          window.stop();
+        }
+      }
+    })();
+  </script>
 </head>
 <body>
   <div class="container">

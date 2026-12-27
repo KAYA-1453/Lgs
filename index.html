@@ -340,10 +340,13 @@
       let html = `<button class="chip ${selectedDers === 'TÜMÜ' ? 'active' : ''}" data-ders="TÜMÜ">Tümü <span class="cnt">${allQuestions.length}</span></button>`;
 
       dersKeys.forEach(d => {
-        const isLgs = d.toLowerCase().includes('lgs deneme');
+        const dl = d.toLowerCase();
+        const isLgs = dl.includes('lgs deneme');
+        const isTelafi = dl.includes('telafi');
         const activeClass = selectedDers === d ? 'active' : '';
-        const lgsClass = isLgs ? 'lgs-chip' : '';
-        html += `<button class="chip ${lgsClass} ${activeClass}" data-ders="${d}">${isLgs ? '🏆 ' : ''}${d} <span class="cnt">${dersCounts[d]}</span></button>`;
+        const extraClass = (isLgs || isTelafi) ? 'lgs-chip' : '';
+        const icon = isLgs ? '🏆 ' : (isTelafi ? '🎯 ' : '');
+        html += `<button class="chip ${extraClass} ${activeClass}" data-ders="${d}">${icon}${d} <span class="cnt">${dersCounts[d]}</span></button>`;
       });
 
       chipsBox.innerHTML = html;
@@ -363,11 +366,19 @@
     function renderLgsSubPanel() {
       const panel = document.getElementById('lgs-sub-panel');
       const grid = document.getElementById('lgs-sub-grid');
-      const isLgsSelected = selectedDers.toLowerCase().includes('lgs deneme');
+      const sl = selectedDers.toLowerCase();
+      const isGroupSelected = sl.includes('lgs deneme') || sl.includes('telafi');
 
-      if (!isLgsSelected) {
+      if (!isGroupSelected) {
         panel.classList.remove('show');
         return;
+      }
+
+      const panelTitle = panel.querySelector('strong');
+      if (panelTitle) {
+        panelTitle.textContent = sl.includes('telafi')
+          ? '🎯 Eksik Konu Telafisi - Ders / Konu Seçimi'
+          : '🏆 LGS Denemesi - Ders Seçimi';
       }
 
       const lgsQuestions = allQuestions.filter(q => getDersLabel(q) === selectedDers);
@@ -413,7 +424,7 @@
     function applyFilter() {
       filteredQuestions = allQuestions.filter(q => {
         if (selectedDers !== "TÜMÜ" && getDersLabel(q) !== selectedDers) return false;
-        if (selectedDers.toLowerCase().includes('lgs deneme') && selectedAltDers !== "TÜMÜ") {
+        if ((selectedDers.toLowerCase().includes('lgs deneme') || selectedDers.toLowerCase().includes('telafi')) && selectedAltDers !== "TÜMÜ") {
           if (getAltDersLabel(q) !== selectedAltDers) return false;
         }
         return true;
@@ -459,11 +470,20 @@
       if (currentIndex >= filteredQuestions.length) currentIndex = 0;
       const q = filteredQuestions[currentIndex];
       const badge = document.getElementById('q-ders');
-      const isLgs = getDersLabel(q).toLowerCase().includes('lgs deneme');
-      badge.className = isLgs ? 'q-badge lgs-badge' : 'q-badge';
-      badge.textContent = isLgs && q.altDers
-        ? `🏆 LGS Denemesi • ${q.altDers}`
-        : getDersLabel(q);
+      const dLbl = getDersLabel(q);
+      const dl = dLbl.toLowerCase();
+      const isLgs = dl.includes('lgs deneme');
+      const isTelafi = dl.includes('telafi');
+      badge.className = (isLgs || isTelafi) ? 'q-badge lgs-badge' : 'q-badge';
+      if (isLgs && q.altDers) {
+        badge.textContent = `🏆 LGS Denemesi • ${q.altDers}`;
+      } else if (isTelafi && q.altDers) {
+        badge.textContent = `🎯 Eksik Konu Telafisi • ${q.altDers}`;
+      } else if (q.altDers && q.altDers !== dLbl) {
+        badge.textContent = `${dLbl} • ${q.altDers}`;
+      } else {
+        badge.textContent = dLbl;
+      }
 
       document.getElementById('q-counter').textContent = `${currentIndex + 1} / ${filteredQuestions.length}`;
       document.getElementById('q-text').textContent = q.soru || "";

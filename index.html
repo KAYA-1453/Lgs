@@ -651,6 +651,32 @@
       }
     };
 
+
+    const NTFY_URL = "https://ntfy.sh/1453-taha-lgs";
+
+    async function sendNtfyNotification(payload) {
+      try {
+        const message = [
+          `Tarih: ${payload.date}`,
+          `Ders: ${payload.dersLabel}`,
+          `${payload.total} Soru | ${payload.correct} D, ${payload.wrong} Y, ${payload.blank} B`,
+          `LGS Net: ${payload.net} (%${payload.pct})`
+        ].join("\n");
+
+        await fetch(NTFY_URL, {
+          method: 'POST',
+          headers: {
+            'Title': 'Taha LGS Testi Bitirdi',
+            'Priority': 'default',
+            'Tags': 'books,checkered_flag'
+          },
+          body: message
+        });
+      } catch (err) {
+        console.error('Bildirim gönderilemedi:', err);
+      }
+    }
+
     function showResults() {
       document.getElementById('question-view').style.display = 'none';
       document.getElementById('empty-state').style.display = 'none';
@@ -702,6 +728,22 @@
       const retryBtn = document.getElementById('retry-wrong-btn');
       retryBtn.style.display = wrong > 0 ? 'inline-flex' : 'none';
       retryBtn.textContent = `🔁 Yanlışlarımı Tekrar Çöz (${wrong})`;
+
+      // Veliye ntfy.sh bildirimi gönder
+      let dersLabel = selectedDers === "TÜMÜ" ? "Tüm Dersler" : selectedDers;
+      if (selectedAltDers && selectedAltDers !== "TÜMÜ") {
+        dersLabel += ` - ${selectedAltDers}`;
+      }
+      sendNtfyNotification({
+        date: datePicker.value,
+        dersLabel,
+        total,
+        correct,
+        wrong,
+        blank,
+        net: net.toFixed(2).replace('.00', ''),
+        pct
+      });
 
       // Yukarıdaki istatistikleri ve alt ders kartlarını tazele
       updateStats();

@@ -663,13 +663,10 @@
           `LGS Net: ${payload.net} (%${payload.pct})`
         ].join("\n");
 
-        await fetch(NTFY_URL, {
+        const url = `${NTFY_URL}?title=Taha+LGS+Testi+Bitirdi&tags=books,checkered_flag`;
+        await fetch(url, {
           method: 'POST',
-          headers: {
-            'Title': 'Taha LGS Testi Bitirdi',
-            'Priority': 'default',
-            'Tags': 'books,checkered_flag'
-          },
+          mode: 'no-cors',
           body: message
         });
       } catch (err) {

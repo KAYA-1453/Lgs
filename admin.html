@@ -323,9 +323,34 @@
       <div class="msg" id="err-action-msg"></div>
     </div>
 
+    <!-- 5.5. İPUCU (AI REHBERLİK) KULLANIM TAKİBİ -->
+    <div class="card" style="border-left:4px solid #f59e0b;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <h2 style="margin:0; color:#b45309;">6. 💡 AI İpucu Kullanım Takibi</h2>
+        <button id="refresh-hint-btn" class="btn-sm" style="background:#d97706;">↻ İpuçlarını Yenile</button>
+      </div>
+      <p style="font-size:0.83rem; color:var(--muted); margin:0 0 10px;">
+        Öğrencinin çözerken zorlanıp <strong>"Nasıl Çözülür? (İpucu Al)"</strong> butonuna bastığı sorular burada listelenir.
+      </p>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Tarih</th>
+              <th>Ders / Konu</th>
+              <th>Soru Özeti</th>
+            </tr>
+          </thead>
+          <tbody id="hints-body">
+            <tr><td colspan="3" style="color:var(--muted);">Yükleniyor...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- 4. MANUEL JSON YÜKLEME (YEDEK) -->
     <div class="card">
-      <h2>6. Manuel JSON Soru Paketi Yükle (Yedek)</h2>
+      <h2>7. Manuel JSON Soru Paketi Yükle (Yedek)</h2>
       <textarea id="json-input" placeholder='{ "2026-12-27": { "baslik": "...", "sorular": [...] } }'></textarea>
       <button id="upload-btn" style="margin-top:10px;">🚀 JSON'u Firebase'e Yükle</button>
       <div class="msg" id="upload-msg"></div>
@@ -799,6 +824,35 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
     document.getElementById('refresh-err-btn').onclick = loadFirstErrors;
     document.getElementById('err-date-filter').onchange = loadFirstErrors;
     loadFirstErrors();
+
+    // === AI İPUCU KULLANIM TAKİBİ ===
+    async function loadHintUsage() {
+      const tbody = document.getElementById('hints-body');
+      try {
+        const res = await fetch(`${DB_URL}/ipucu_kullanim.json`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const list = data ? Object.values(data).filter(Boolean).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)) : [];
+        if (list.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="3" style="color:var(--muted);">Henüz ipucu alınan soru yok.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = list.map(it => {
+          const dersLabel = it.altDers && it.altDers !== it.ders ? `${it.ders} (${it.altDers})` : (it.ders || 'Genel');
+          const safeQ = (it.soruOzet || it.questionId || '').replace(/</g, '&lt;');
+          return `<tr>
+            <td><strong>${it.date || '-'}</strong></td>
+            <td>${dersLabel}</td>
+            <td style="font-size:0.82rem; color:var(--muted);">${safeQ}...</td>
+          </tr>`;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="3" class="badge-err">Hata: ${err.message}</td></tr>`;
+      }
+    }
+    document.getElementById('refresh-hint-btn').onclick = loadHintUsage;
+    loadHintUsage();
+
 
     // === PDF DENEME SONUÇ ANALİZİ ===
     let lastWeakTopics = [];

@@ -324,6 +324,36 @@
     .q-dot.correct { background: var(--success-bg); border-color: var(--success); color: #14532d; }
     .q-dot.wrong { background: var(--danger-bg); border-color: var(--danger); color: #7f1d1d; }
     .q-dot.current { outline: 2px solid var(--primary); outline-offset: 1px; transform: scale(1.06); }
+
+    .hint-btn {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 12px;
+      transition: 0.15s;
+    }
+    .hint-btn:hover:not(:disabled) { background: #fde68a; }
+    .hint-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+    .hint-box {
+      display: none;
+      margin-bottom: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #78350f;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+    .hint-box strong { color: #92400e; }
   </style>
 </head>
 <body>
@@ -372,6 +402,10 @@
         </div>
         <div class="q-text" id="q-text"></div>
         <img id="q-img" class="q-img" style="display:none;" alt="Soru görseli">
+        <div style="margin-bottom:4px;">
+          <button type="button" class="hint-btn" id="hint-btn">💡 Nasıl Çözülür? (İpucu Al - Sonucu Vermez)</button>
+        </div>
+        <div class="hint-box" id="hint-box"></div>
         <div id="options-box"></div>
         <div class="explain" id="explain-box"></div>
         <div class="blank-warn" id="blank-warn"></div>
@@ -717,6 +751,18 @@
         btn.onclick = () => submitAnswer(q, btn.dataset.key);
       });
 
+      const hintBox = document.getElementById('hint-box');
+      const hintBtn = document.getElementById('hint-btn');
+      if (hintBox) {
+        hintBox.style.display = 'none';
+        hintBox.innerHTML = '';
+      }
+      if (hintBtn) {
+        hintBtn.disabled = false;
+        hintBtn.textContent = '💡 Nasıl Çözülür? (İpucu Al - Sonucu Vermez)';
+        hintBtn.onclick = () => askAiHint(q);
+      }
+
       if (prevSol) {
         explainBox.style.display = 'block';
         explainBox.innerHTML = prevSol.isCorrect
@@ -955,6 +1001,164 @@
     };
     document.getElementById('reload-btn').onclick = loadDay;
     datePicker.onchange = loadDay;
+
+
+    const OR_KEY_STORAGE = "taha_lgs_openrouter_api_key";
+    const GROQ_KEY_STORAGE = "taha_lgs_groq_api_key";
+    const GEMINI_KEY_STORAGE = "taha_lgs_gemini_api_key";
+    const hintCache = {};
+
+    function buildHintPrompt(q) {
+      const opts = q.secenekler || {};
+      return `Sen 8. sınıf Türkiye LGS (Liselere Geçiş Sistemi) öğretmenisin.
+Aşağıdaki soruyu çözmekte zorlanan bir öğrenciye rehberlik edeceksin.
+ÇOK ÖNEMLİ KURALLAR:
+1. Sorunun DOĞRU CEVABINI veya doğru şıkkını (A, B, C, D) KESİNLİKLE SÖYLEME veya ima etme.
+2. Sonucu doğrudan hesaplayıp verme.
+3. Sadece öğrencinin soruyu kendi başına çözebilmesi için hangi bilgiye/kurala odaklanması gerektiğini ve izlemesi gereken ilk 1-2 adımı kısa, motive edici ve anlaşılır 2-3 cümleyle Türkçe anlat.
+
+Ders: ${q.ders || 'Genel'} ${q.altDers ? '(' + q.altDers + ')' : ''}
+Soru: ${q.soru || ''}
+Seçenekler:
+A) ${opts.A || ''}
+B) ${opts.B || ''}
+C) ${opts.C || ''}
+D) ${opts.D || ''}`;
+    }
+
+    async function fetchHintFromAI(q) {
+      const keys = {
+        openrouter: localStorage.getItem(OR_KEY_STORAGE) || "",
+        groq: localStorage.getItem(GROQ_KEY_STORAGE) || "",
+        gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || ""
+      };
+      const prompt = buildHintPrompt(q);
+
+      const chain = [];
+      if (keys.openrouter) {
+        chain.push(async () => {
+          const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${keys.openrouter}`,
+              "HTTP-Referer": window.location.origin,
+              "X-Title": "Taha LGS Paneli"
+            },
+            body: JSON.stringify({
+              model: "openrouter/auto",
+              messages: [{ role: "user", content: prompt }],
+              temperature: 0.4
+            })
+          });
+          if (!res.ok) throw new Error(`OpenRouter ${res.status}`);
+          const d = await res.json();
+          const t = d.choices?.[0]?.message?.content?.trim();
+          if (!t) throw new Error("Boş yanıt");
+          return t;
+        });
+      }
+      if (keys.groq) {
+        chain.push(async () => {
+          for (const model of ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]) {
+            const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${keys.groq}`
+              },
+              body: JSON.stringify({
+                model,
+                messages: [{ role: "user", content: prompt }],
+                temperature: 0.4
+              })
+            });
+            if (res.ok) {
+              const d = await res.json();
+              const t = d.choices?.[0]?.message?.content?.trim();
+              if (t) return t;
+            }
+          }
+          throw new Error("Groq yanıt vermedi");
+        });
+      }
+      if (keys.gemini) {
+        chain.push(async () => {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(keys.gemini)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.4 }
+            })
+          });
+          if (!res.ok) throw new Error(`Gemini ${res.status}`);
+          const d = await res.json();
+          const t = d.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+          if (!t) throw new Error("Boş yanıt");
+          return t;
+        });
+      }
+
+      if (chain.length === 0) {
+        return null; // API anahtarı yok
+      }
+
+      for (const fn of chain) {
+        try {
+          return await fn();
+        } catch (err) {
+          console.warn("İpucu sağlayıcı hatası:", err);
+        }
+      }
+      throw new Error("AI sağlayıcıları şu an yoğun.");
+    }
+
+    async function askAiHint(q) {
+      const hintBox = document.getElementById('hint-box');
+      const hintBtn = document.getElementById('hint-btn');
+      if (!hintBox || !hintBtn) return;
+
+      hintBtn.disabled = true;
+      hintBtn.textContent = '⏳ İpucu hazırlanıyor...';
+      hintBox.style.display = 'block';
+      hintBox.innerHTML = '<strong>🤖 AI Öğretmen düşünüyor...</strong> Doğru cevabı vermeden çözüm yolunu hazırlıyorum.';
+
+      try {
+        let hintText = hintCache[q.id];
+        if (!hintText) {
+          hintText = await fetchHintFromAI(q);
+          if (!hintText) {
+            hintBox.innerHTML = `<strong>💡 Genel Yöntem:</strong> Bu soru <strong>${q.altDers || q.ders || 'LGS'}</strong> konusundadır. Önce soru kökünde ne istendiğini belirle, ardından verilen bilgileri eleyerek ilerle.<br><small style="color:#b45309;">(Yapay zekâdan soruya özel adım adım ipucu almak için bu tarayıcıda Veli Paneli'nden en az bir API anahtarı kayıtlı olmalıdır.)</small>`;
+            hintBtn.textContent = '💡 İpucu Gösterildi';
+            return;
+          }
+          hintCache[q.id] = hintText;
+        }
+        const safeText = hintText.replace(/</g, '&lt;').replace(/\n/g, '<br>');
+        hintBox.innerHTML = `<strong>💡 Nasıl Çözülür? (Doğru cevap gizlidir):</strong><br>${safeText}`;
+        hintBtn.textContent = '✓ İpucu Alındı';
+
+        // Veli panelinde takip edebilmek için Firebase'e ipucu kullanım kaydı bırak
+        fetch(`${DB_URL}/ipucu_kullanim/${encodeURIComponent(q.id)}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            questionId: q.id,
+            date: datePicker.value,
+            ders: getDersLabel(q),
+            altDers: q.altDers || "",
+            soruOzet: (q.soru || '').slice(0, 140),
+            timestamp: Date.now()
+          })
+        }).catch(() => {});
+      } catch (err) {
+        hintBox.innerHTML = `<strong>⚠️ İpucu alınamadı:</strong> ${err.message}. Daha sonra tekrar deneyebilirsin.`;
+        hintBtn.disabled = false;
+        hintBtn.textContent = '💡 Tekrar İpucu Al';
+      }
+    }
 
     loadDay();
   </script>

@@ -661,18 +661,20 @@
       const title = "Taha LGS Testi Bitirdi";
       const url = `${NTFY_URL}/publish?message=${encodeURIComponent(message)}&title=${encodeURIComponent(title)}&tags=books,checkered_flag&_t=${Date.now()}`;
 
-      if (statusEl) {
-        statusEl.style.color = 'var(--muted)';
-        statusEl.textContent = '⏳ Veliye bildirim gönderiliyor...';
+      // 1. Gizli iframe ile doğrudan sayfa isteği (CORS/CORB engeline takılmaz)
+      let frame = document.getElementById('ntfy-hidden-frame');
+      if (!frame) {
+        frame = document.createElement('iframe');
+        frame.id = 'ntfy-hidden-frame';
+        frame.style.display = 'none';
+        document.body.appendChild(frame);
       }
+      frame.src = url;
 
-      // Sadece Image ping (fetch olmadığı için Failed to fetch hatası vermez)
-      const img = new Image();
-      img.src = url;
-
+      // 2. Ekrana durum ve yedek tıklanabilir gönderim bağlantısı yaz
       if (statusEl) {
         statusEl.style.color = 'var(--success)';
-        statusEl.textContent = '✓ Veliye bildirim iletildi (1453-taha-lgs).';
+        statusEl.innerHTML = `✓ Bildirim gönderildi. <br><a href="${url}" target="_blank" style="color:var(--primary); font-size:0.8rem; text-decoration:underline;">Gelmediyse buraya dokunarak gönder</a>`;
       }
     }
 

@@ -326,6 +326,7 @@
           <div class="r-box"><div class="r-num" id="r-pct" style="color:var(--lgs);">%0</div><div class="r-lbl">Başarı</div></div>
         </div>
         <div id="result-breakdown"></div>
+        <div id="ntfy-status" style="margin: 10px 0 12px; font-size: 0.85rem; font-weight: 600; color: var(--muted);"></div>
         <div class="res-actions">
           <button class="btn" id="retry-wrong-btn" style="background:var(--danger);">🔁 Yanlışlarımı Tekrar Çöz</button>
           <button class="btn secondary" id="back-to-list-btn">🏠 Ana Listeye / Baştan Dön</button>
@@ -655,22 +656,41 @@
     const NTFY_URL = "https://ntfy.sh/1453-taha-lgs";
 
     async function sendNtfyNotification(payload) {
-      try {
-        const message = [
-          `Tarih: ${payload.date}`,
-          `Ders: ${payload.dersLabel}`,
-          `${payload.total} Soru | ${payload.correct} D, ${payload.wrong} Y, ${payload.blank} B`,
-          `LGS Net: ${payload.net} (%${payload.pct})`
-        ].join("\n");
+      const statusEl = document.getElementById('ntfy-status');
+      const message = [
+        `Tarih: ${payload.date}`,
+        `Ders: ${payload.dersLabel}`,
+        `${payload.total} Soru | ${payload.correct} D, ${payload.wrong} Y, ${payload.blank} B`,
+        `LGS Net: ${payload.net} (%${payload.pct})`
+      ].join("\n");
 
-        const url = `${NTFY_URL}?title=Taha+LGS+Testi+Bitirdi&tags=books,checkered_flag`;
-        await fetch(url, {
-          method: 'POST',
-          mode: 'no-cors',
-          body: message
-        });
+      const url = `${NTFY_URL}?title=Taha+LGS+Testi+Bitirdi&tags=books,checkered_flag`;
+      if (statusEl) {
+        statusEl.style.color = 'var(--muted)';
+        statusEl.textContent = '⏳ Veliye bildirim gönderiliyor...';
+      }
+
+      try {
+        // 1. Yöntem: navigator.sendBeacon (tarayıcı/reklam engelleyicilere en dayanıklı yöntem)
+        const beaconSent = navigator.sendBeacon ? navigator.sendBeacon(url, new Blob([message], { type: 'text/plain;charset=UTF-8' })) : false;
+        if (!beaconSent) {
+          // 2. Yöntem: Yedek fetch POST
+          await fetch(NTFY_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: message
+          });
+        }
+        if (statusEl) {
+          statusEl.style.color = 'var(--success)';
+          statusEl.textContent = '✓ Veliye bildirim gönderildi (1453-taha-lgs).';
+        }
       } catch (err) {
         console.error('Bildirim gönderilemedi:', err);
+        if (statusEl) {
+          statusEl.style.color = 'var(--danger)';
+          statusEl.textContent = '⚠️ Bildirim gönderilemedi: ' + err.message;
+        }
       }
     }
 

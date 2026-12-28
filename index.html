@@ -657,33 +657,23 @@
 
     async function sendNtfyNotification(payload) {
       const statusEl = document.getElementById('ntfy-status');
-      const message = [
-        `Tarih: ${payload.date}`,
-        `Ders: ${payload.dersLabel}`,
-        `${payload.total} Soru | ${payload.correct} D, ${payload.wrong} Y, ${payload.blank} B`,
-        `LGS Net: ${payload.net} (%${payload.pct})`
-      ].join("\n");
+      const message = `Tarih: ${payload.date} | Ders: ${payload.dersLabel} | ${payload.total} Soru (${payload.correct}D ${payload.wrong}Y ${payload.blank}B) | Net: ${payload.net} (%${payload.pct})`;
+      const title = "Taha LGS Testi Bitirdi";
 
-      const url = `${NTFY_URL}?title=Taha+LGS+Testi+Bitirdi&tags=books,checkered_flag`;
       if (statusEl) {
         statusEl.style.color = 'var(--muted)';
         statusEl.textContent = '⏳ Veliye bildirim gönderiliyor...';
       }
 
       try {
-        // 1. Yöntem: navigator.sendBeacon (tarayıcı/reklam engelleyicilere en dayanıklı yöntem)
-        const beaconSent = navigator.sendBeacon ? navigator.sendBeacon(url, new Blob([message], { type: 'text/plain;charset=UTF-8' })) : false;
-        if (!beaconSent) {
-          // 2. Yöntem: Yedek fetch POST
-          await fetch(NTFY_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain' },
-            body: message
-          });
-        }
-        if (statusEl) {
-          statusEl.style.color = 'var(--success)';
-          statusEl.textContent = '✓ Veliye bildirim gönderildi (1453-taha-lgs).';
+        const res = await fetch(`${NTFY_URL}/publish?message=${encodeURIComponent(message)}&title=${encodeURIComponent(title)}&tags=books,checkered_flag`);
+        if (res.ok) {
+          if (statusEl) {
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = '✓ Veliye bildirim gönderildi (1453-taha-lgs).';
+          }
+        } else {
+          throw new Error(`Sunucu hatası: HTTP ${res.status}`);
         }
       } catch (err) {
         console.error('Bildirim gönderilemedi:', err);

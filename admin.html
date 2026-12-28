@@ -291,9 +291,41 @@
       </table>
     </div>
 
+    <!-- 4.5. ÖĞRENCİ İLK HATA ANALİZİ & TELAFİ ÜRETİMİ -->
+    <div class="card" style="border-left:4px solid var(--danger);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <h2 style="margin:0; color:var(--danger);">5. 📊 Öğrenci İlk Hata Analizi &amp; Yeni Test Üret</h2>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <input type="date" id="err-date-filter" style="width:auto; padding:5px 8px; font-size:0.82rem;">
+          <button id="refresh-err-btn" class="btn-sm" style="background:var(--danger);">↻ Hataları Yenile</button>
+        </div>
+      </div>
+      <p style="font-size:0.83rem; color:var(--muted); margin:0 0 10px;">
+        Öğrencinin <strong>ilk çözümde yanlış yaptığı</strong> tüm sorular (sonradan şıkları karıştırarak doğru çözse bile) burada kalıcı olarak saklanır.
+      </p>
+      <div id="err-topic-summary" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;"></div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Tarih</th>
+              <th>Ders / Konu</th>
+              <th>Soru Özeti</th>
+              <th>İlk Yanlış / Doğru</th>
+              <th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="errors-body">
+            <tr><td colspan="5" style="color:var(--muted);">Yükleniyor...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="msg" id="err-action-msg"></div>
+    </div>
+
     <!-- 4. MANUEL JSON YÜKLEME (YEDEK) -->
     <div class="card">
-      <h2>5. Manuel JSON Soru Paketi Yükle (Yedek)</h2>
+      <h2>6. Manuel JSON Soru Paketi Yükle (Yedek)</h2>
       <textarea id="json-input" placeholder='{ "2026-12-27": { "baslik": "...", "sorular": [...] } }'></textarea>
       <button id="upload-btn" style="margin-top:10px;">🚀 JSON'u Firebase'e Yükle</button>
       <div class="msg" id="upload-msg"></div>
@@ -648,8 +680,125 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
         tbody.innerHTML = `<tr><td colspan="5" class="badge-err">Hata: ${err.message}</td></tr>`;
       }
     }
-    document.getElementById('refresh-btn').onclick = loadSummary;
+    document.getElementById('refresh-btn').onclick = () => { loadSummary(); loadFirstErrors(); };
     loadSummary();
+
+    // === İLK HATA ANALİZİ (ilk_hatalar) ===
+    async function loadFirstErrors() {
+      const tbody = document.getElementById('errors-body');
+      const summaryBox = document.getElementById('err-topic-summary');
+      const dateFilter = document.getElementById('err-date-filter').value;
+      try {
+        const res = await fetch(`${DB_URL}/ilk_hatalar.json`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        let list = data ? Object.values(data).filter(Boolean) : [];
+        if (dateFilter) {
+          list = list.filter(it => it.date === dateFilter);
+        }
+        list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+        if (list.length === 0) {
+          summaryBox.innerHTML = '';
+          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Bu filtreye ait kayıtlı ilk hata bulunamadı.</td></tr>';
+          return;
+        }
+
+        // Konu bazlı hata sayımı
+        const topicCounts = {};
+        list.forEach(it => {
+          const label = it.altDers && it.altDers !== it.ders ? `${it.ders} - ${it.altDers}` : (it.ders || 'Genel');
+          topicCounts[label] = (topicCounts[label] || 0) + 1;
+        });
+
+        summaryBox.innerHTML = Object.entries(topicCounts)
+          .sort((a, b) => b[1] - a[1])
+          .map(([topic, cnt]) =>
+            `<button class="btn-sm err-topic-btn" data-topic="${topic.replace(/"/g, '&quot;')}" style="background:#fee2e2; color:#991b1b; border:1px solid #fecaca;">
+              ${topic}: <strong>${cnt} yanlış</strong> • 🎯 Yeni Test Üret
+            </button>`
+          ).join('');
+
+        summaryBox.querySelectorAll('.err-topic-btn').forEach(btn => {
+          btn.onclick = () => generateTestForErrorTopic(btn.dataset.topic);
+        });
+
+        tbody.innerHTML = list.map(it => {
+          const dersLabel = it.altDers && it.altDers !== it.ders ? `${it.ders} (${it.altDers})` : (it.ders || 'Genel');
+          const safeQ = (it.soruOzet || it.questionId || '').replace(/</g, '&lt;');
+          const safeTopic = (it.altDers && it.altDers !== it.ders ? `${it.ders} - ${it.altDers}` : (it.ders || 'Genel')).replace(/"/g, '&quot;');
+          return `<tr>
+            <td><strong>${it.date || '-'}</strong></td>
+            <td>${dersLabel}</td>
+            <td style="font-size:0.82rem; color:var(--muted); max-width:260px;">${safeQ}...</td>
+            <td><span class="badge-err">${it.selected || '?'}</span> / <span class="badge-ok">${it.dogruCevap || '?'}</span></td>
+            <td><button class="btn-sm err-row-gen" data-topic="${safeTopic}" style="background:#0d9488; padding:4px 8px; font-size:0.78rem;">+ 5 Soru Üret</button></td>
+          </tr>`;
+        }).join('');
+
+        tbody.querySelectorAll('.err-row-gen').forEach(btn => {
+          btn.onclick = () => generateTestForErrorTopic(btn.dataset.topic);
+        });
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="5" class="badge-err">Hata: ${err.message}</td></tr>`;
+      }
+    }
+
+    async function generateTestForErrorTopic(topicLabel) {
+      const msgEl = document.getElementById('err-action-msg');
+      const keys = {
+        openrouter: localStorage.getItem(OR_KEY_STORAGE) || document.getElementById('or-key-input').value.trim(),
+        groq: localStorage.getItem(GROQ_KEY_STORAGE) || document.getElementById('groq-key-input').value.trim(),
+        gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || document.getElementById('gemini-key-input').value.trim()
+      };
+      if (!keys.openrouter && !keys.groq && !keys.gemini) {
+        msgEl.style.color = 'var(--danger)';
+        msgEl.textContent = 'Lütfen yukarıdan en az bir API anahtarı kaydedin.';
+        return;
+      }
+      const dateStr = document.getElementById('ai-date').value || new Date().toISOString().split('T')[0];
+      msgEl.style.color = 'var(--muted)';
+      msgEl.textContent = `⏳ "${topicLabel}" için 5 yeni telafi sorusu üretiliyor...`;
+
+      try {
+        const batch = await fetchBatchWithFailover(topicLabel, 5, `Öğrencinin daha önce hata yaptığı ${topicLabel} konusunda benzer ama farklı yeni nesil sorular`, keys);
+        const ts = Date.now();
+        const prepared = batch.map((q, idx) => ({
+          id: `${dateStr.replace(/-/g, '')}_hata_telafi_${ts}_${idx + 1}`,
+          ders: "Eksik Konu Telafisi",
+          altDers: topicLabel,
+          soru: q.soru,
+          secenekler: q.secenekler,
+          dogruCevap: q.dogruCevap,
+          aciklama: q.aciklama || ""
+        }));
+
+        const existingRes = await fetch(`${DB_URL}/gunluk_testler/${dateStr}.json`);
+        const existingData = existingRes.ok ? await existingRes.json() : null;
+        const currentList = (existingData && Array.isArray(existingData.sorular)) ? existingData.sorular : [];
+        const updatedDay = {
+          baslik: `${dateStr} - Günlük LGS Test Programı`,
+          sorular: [...currentList, ...prepared]
+        };
+
+        const putRes = await fetch(`${DB_URL}/gunluk_testler/${dateStr}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedDay)
+        });
+        if (!putRes.ok) throw new Error(`Firebase yazma hatası (${putRes.status})`);
+
+        msgEl.style.color = 'var(--success)';
+        msgEl.textContent = `✅ "${topicLabel}" için ${prepared.length} yeni telafi sorusu ${dateStr} tarihine eklendi!`;
+      } catch (err) {
+        msgEl.style.color = 'var(--danger)';
+        msgEl.textContent = `Hata: ${err.message}`;
+      }
+    }
+
+    document.getElementById('refresh-err-btn').onclick = loadFirstErrors;
+    document.getElementById('err-date-filter').onchange = loadFirstErrors;
+    loadFirstErrors();
 
     // === PDF DENEME SONUÇ ANALİZİ ===
     let lastWeakTopics = [];

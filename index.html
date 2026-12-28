@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
   <title>Taha LGS Günlük Test Paneli</title>
   <style>
     :root {
@@ -667,6 +668,7 @@
         frame = document.createElement('iframe');
         frame.id = 'ntfy-hidden-frame';
         frame.style.display = 'none';
+        frame.setAttribute('referrerpolicy', 'no-referrer');
         document.body.appendChild(frame);
       }
       frame.src = url;
@@ -674,7 +676,7 @@
       // 2. Ekrana durum ve yedek tıklanabilir gönderim bağlantısı yaz
       if (statusEl) {
         statusEl.style.color = 'var(--success)';
-        statusEl.innerHTML = `✓ Bildirim gönderildi. <br><a href="${url}" target="_blank" style="color:var(--primary); font-size:0.8rem; text-decoration:underline;">Gelmediyse buraya dokunarak gönder</a>`;
+        statusEl.innerHTML = `✓ Bildirim gönderildi. <br><a href="${url}" target="_blank" rel="noreferrer noopener" style="color:var(--primary); font-size:0.8rem; text-decoration:underline;">Gelmediyse buraya dokunarak gönder</a>`;
       }
     }
 

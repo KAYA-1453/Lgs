@@ -638,6 +638,18 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(record)
         });
+        // Öğrenci soruyu İLK KEZ çözerken yanlış yaptıysa, tekrar çözse bile silinmeyecek kalıcı kayıt
+        if (!isCorrect && !q._isRetryAttempt) {
+          await fetch(`${DB_URL}/ilk_hatalar/${encodeURIComponent(q.id)}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...record,
+              soruOzet: (q.soru || '').slice(0, 140),
+              dogruCevap: q.dogruCevap
+            })
+          });
+        }
       } catch (err) {
         console.error('Çözüm kaydedilemedi:', err);
       }
@@ -754,11 +766,51 @@
       resEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+    function shuffleQuestionOptions(q) {
+      const origOpts = q.secenekler || {};
+      const keys = ['A', 'B', 'C', 'D'].filter(k => origOpts[k] !== undefined && origOpts[k] !== '');
+      if (keys.length < 2) return q;
+
+      // Seçenek metinlerini ve hangisinin doğru olduğunu ayır
+      const items = keys.map(k => ({
+        text: origOpts[k],
+        isCorrect: k === q.dogruCevap
+      }));
+
+      // Fisher-Yates karıştırma (doğru cevap mümkünse farklı bir şıkka gelsin)
+      const oldCorrectIdx = items.findIndex(item => item.isCorrect);
+      for (let attempt = 0; attempt < 5; attempt++) {
+        for (let i = items.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [items[i], items[j]] = [items[j], items[i]];
+        }
+        const newCorrectIdx = items.findIndex(item => item.isCorrect);
+        if (newCorrectIdx !== oldCorrectIdx) break;
+      }
+
+      const newOpts = {};
+      let newCorrectKey = q.dogruCevap;
+      keys.forEach((k, idx) => {
+        newOpts[k] = items[idx].text;
+        if (items[idx].isCorrect) newCorrectKey = k;
+      });
+
+      return {
+        ...q,
+        secenekler: newOpts,
+        dogruCevap: newCorrectKey,
+        _isRetryAttempt: true
+      };
+    }
+
     document.getElementById('retry-wrong-btn').onclick = () => {
       const wrongList = filteredQuestions.filter(q => solutions[q.id] && !solutions[q.id].isCorrect);
       if (wrongList.length === 0) return;
-      wrongList.forEach(q => { delete solutions[q.id]; });
-      filteredQuestions = wrongList;
+      const shuffledList = wrongList.map(q => {
+        delete solutions[q.id];
+        return shuffleQuestionOptions(q);
+      });
+      filteredQuestions = shuffledList;
       currentIndex = 0;
       updateStats();
       renderQuestion();

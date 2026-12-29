@@ -398,19 +398,39 @@
     initKeyUI(GROQ_KEY_STORAGE, 'groq-key-input', 'groq-key-msg', 'Groq anahtarı');
     initKeyUI(GEMINI_KEY_STORAGE, 'gemini-key-input', 'gemini-key-msg', 'Gemini anahtarı');
 
+    async function syncKeysToFirebase() {
+      const payload = {
+        openrouter: localStorage.getItem(OR_KEY_STORAGE) || "",
+        groq: localStorage.getItem(GROQ_KEY_STORAGE) || "",
+        gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || "",
+        updatedAt: Date.now()
+      };
+      try {
+        await fetch(`${DB_URL}/ayarlar/api_keys.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (err) {
+        console.warn('API anahtarları Firebase'e senkronize edilemedi:', err);
+      }
+    }
+
     function bindSaveKey(btnId, inputId, storageKey, msgId, label) {
-      document.getElementById(btnId).onclick = () => {
+      document.getElementById(btnId).onclick = async () => {
         const val = document.getElementById(inputId).value.trim();
         const m = document.getElementById(msgId);
         if (!val) {
           localStorage.removeItem(storageKey);
+          await syncKeysToFirebase();
           m.style.color = 'var(--muted)';
-          m.textContent = `${label} silindi.`;
+          m.textContent = `${label} silindi ve Firebase güncellendi.`;
           return;
         }
         localStorage.setItem(storageKey, val);
+        await syncKeysToFirebase();
         m.style.color = 'var(--success)';
-        m.textContent = `✓ ${label} kaydedildi!`;
+        m.textContent = `✓ ${label} kaydedildi ve öğrenci cihazları için Firebase ile eşitlendi!`;
       };
     }
     bindSaveKey('save-or-btn', 'or-key-input', OR_KEY_STORAGE, 'or-key-msg', 'OpenRouter anahtarı');

@@ -1026,12 +1026,32 @@ C) ${opts.C || ''}
 D) ${opts.D || ''}`;
     }
 
-    async function fetchHintFromAI(q) {
+    async function getSharedApiKeys() {
       const keys = {
         openrouter: localStorage.getItem(OR_KEY_STORAGE) || "",
         groq: localStorage.getItem(GROQ_KEY_STORAGE) || "",
         gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || ""
       };
+      if (!keys.openrouter && !keys.groq && !keys.gemini) {
+        try {
+          const res = await fetch(`${DB_URL}/ayarlar/api_keys.json`);
+          if (res.ok) {
+            const remote = await res.json();
+            if (remote) {
+              keys.openrouter = remote.openrouter || "";
+              keys.groq = remote.groq || "";
+              keys.gemini = remote.gemini || "";
+            }
+          }
+        } catch (err) {
+          console.warn("Paylaşılan API anahtarları okunamadı:", err);
+        }
+      }
+      return keys;
+    }
+
+    async function fetchHintFromAI(q) {
+      const keys = await getSharedApiKeys();
       const prompt = buildHintPrompt(q);
 
       const chain = [];

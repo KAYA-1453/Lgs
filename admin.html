@@ -213,7 +213,7 @@
     <div id="tab-ayar" class="tab-pane">
     <!-- 1. 3'LÜ API ANAHTAR HAVUZU -->
     <div class="card or-card">
-      <h2>1. 3'lü Ücretsiz API Anahtar Havuzu (Tek Seferlik Ayar)</h2>
+      <h2>3'lü Ücretsiz API Anahtar Havuzu (Tek Seferlik Ayar)</h2>
       <p style="font-size:0.84rem; color:var(--muted); margin:0 0 12px;">
         Anahtarlarınız sadece bu tarayıcıda (<code>localStorage</code>) saklanır. En az birini kaydetmeniz yeterlidir; kayıtlı olanların tamamı <strong>otomatik yedekli (failover)</strong> çalışır.
       </p>
@@ -273,7 +273,7 @@
     <div id="tab-pdf" class="tab-pane">
     <!-- 2. PDF DENEME SONUÇ BELGESİ ANALİZİ -->
     <div class="card" style="border-left:4px solid #f59e0b;">
-      <h2>2. 📄 Deneme Sonuç Belgesi (PDF) Yükle &amp; Eksik Konuları Analiz Et</h2>
+      <h2>📄 Deneme Sonuç Belgesi (PDF) Yükle &amp; Eksik Konuları Analiz Et</h2>
       <p style="font-size:0.84rem; color:var(--muted); margin:0 0 12px;">
         Öğrencinin konu analizli deneme PDF'ini seçin. Sistem tarayıcı içinde PDF'i okuyup mevcut <strong>OpenRouter → Groq → Gemini</strong> havuzuyla en zayıf konuları çıkarır ve aşağıdaki <strong>Konu / Odak</strong> alanını otomatik doldurur.
       </p>
@@ -310,7 +310,7 @@
     <div id="tab-uret" class="tab-pane active">
     <!-- 3. OTOMATİK GEÇİŞLİ (FAILOVER) SORU ÜRETİMİ -->
     <div class="card ai-card">
-      <h2>3. 🚀 Otomatik Geçişli (Failover) LGS Soru &amp; Deneme Üretimi</h2>
+      <h2>🚀 Otomatik Geçişli (Failover) LGS Soru &amp; Deneme Üretimi</h2>
       <div class="info-box">
         <strong>Otomatik Koruma Nasıl Çalışır?</strong><br>
         • Büyük testleri token (<code>TPM</code>) sınırına takılmamak için arka planda <strong>5'er soruluk küçük paketlere</strong> böler.<br>
@@ -362,7 +362,7 @@
     <!-- 3. ÖĞRENCİ ÇÖZÜM ÖZETİ -->
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h2>4. Öğrenci Çözüm Özeti (Tarih Bazlı)</h2>
+        <h2>Öğrenci Çözüm Özeti (Tarih Bazlı)</h2>
         <button id="refresh-btn" class="btn-sm">↻ Yenile</button>
       </div>
       <table>
@@ -384,7 +384,7 @@
     <!-- 4.5. ÖĞRENCİ İLK HATA ANALİZİ & TELAFİ ÜRETİMİ -->
     <div class="card" style="border-left:4px solid var(--danger);">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-        <h2 style="margin:0; color:var(--danger);">5. 📊 Öğrenci İlk Hata Analizi &amp; Yeni Test Üret</h2>
+        <h2 style="margin:0; color:var(--danger);">📊 Öğrenci İlk Hata Analizi &amp; Yeni Test Üret</h2>
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
           <input type="date" id="err-date-filter" style="width:auto; padding:5px 8px; font-size:0.82rem;">
           <button id="refresh-err-btn" class="btn-sm" style="background:var(--danger);">↻ Hataları Yenile</button>
@@ -416,7 +416,7 @@
     <!-- 5.5. İPUCU (AI REHBERLİK) KULLANIM TAKİBİ -->
     <div class="card" style="border-left:4px solid #f59e0b;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-        <h2 style="margin:0; color:#b45309;">6. 💡 AI İpucu Kullanım Takibi</h2>
+        <h2 style="margin:0; color:#b45309;">💡 AI İpucu Kullanım Takibi</h2>
         <button id="refresh-hint-btn" class="btn-sm" style="background:#d97706;">↻ İpuçlarını Yenile</button>
       </div>
       <p style="font-size:0.83rem; color:var(--muted); margin:0 0 10px;">
@@ -442,7 +442,7 @@
     <div id="tab-ayar-json" class="tab-pane">
     <!-- 4. MANUEL JSON YÜKLEME (YEDEK) -->
     <div class="card">
-      <h2>7. Manuel JSON Soru Paketi Yükle (Yedek)</h2>
+      <h2>Manuel JSON Soru Paketi Yükle (Yedek)</h2>
       <textarea id="json-input" placeholder='{ "2026-12-27": { "baslik": "...", "sorular": [...] } }'></textarea>
       <button id="upload-btn" style="margin-top:10px;">🚀 JSON'u Firebase'e Yükle</button>
       <div class="msg" id="upload-msg"></div>

@@ -858,7 +858,7 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
             document.getElementById('tg-extra-ids').value = Array.isArray(val) ? val.join(', ') : String(val);
             const m = document.getElementById('tg-ids-msg');
             m.style.color = 'var(--success)';
-            m.textContent = '✓ Ek veli Chat ID listesi Firebase'den yüklendi.';
+            m.textContent = '✓ Ek veli Chat ID listesi Firebase\'den yüklendi.';
           }
         }
       } catch (e) {}
@@ -875,8 +875,8 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
         });
         m.style.color = 'var(--success)';
         m.textContent = val
-          ? '✓ Ek veli Chat ID'leri kaydedildi! Bildirimler artık tüm numaralara gidecek.'
-          : 'Ek veli Chat ID'leri temizlendi (yalnızca ana veliye gider).';
+          ? '✓ Ek veli Chat ID\'leri kaydedildi! Bildirimler artık tüm numaralara gidecek.'
+          : 'Ek veli Chat ID\'leri temizlendi (yalnızca ana veliye gider).';
       } catch (err) {
         m.style.color = 'var(--danger)';
         m.textContent = `Hata: ${err.message}`;

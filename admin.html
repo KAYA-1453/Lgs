@@ -451,6 +451,10 @@
 
     function buildPrompt(dersAdi, count, konu) {
       return `Sen 8. sınıf Türkiye LGS (Liselere Geçiş Sistemi) soru yazarısın.
+Soruları özellikle **Sinan Kuzucu / Özdebir tarzında**, gerçek LGS'nin bir tık üstünde **orta-zor ve zor seviye, çok adımlı yeni nesil** olarak kurgula:
+- Sadece doğrudan bilgi sorma; okuduğunu anlama, mantık-muhakeme, günlük yaşam kurgusu ve birden fazla kazanımı tek soruda birleştirme becerisini ölç.
+- Çeldirici şıklar güçlü ve birbirine yakın olsun (dikkat hatası yapan öğrenciyi düşürebilecek gerçekçi çeldiriciler).
+- Açıklama kısmında çözüm mantığını ve adım adım nasıl düşünüleceğini net özetle.
 Ders: ${dersAdi}
 ${konu ? `Konu/Odak: ${konu}` : 'Konu: 8. sınıf LGS müfredatına uygun karma sorular.'}
 Soru sayısı: Tam olarak ${count} adet özgün, yeni nesil çoktan seçmeli (A, B, C, D) soru üret.
@@ -462,7 +466,7 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
       "soru": "Soru metni...",
       "secenekler": { "A": "...", "B": "...", "C": "...", "D": "..." },
       "dogruCevap": "A",
-      "aciklama": "Kısa çözüm açıklaması."
+      "aciklama": "Adım adım kısa çözüm açıklaması."
     }
   ]
 }`;

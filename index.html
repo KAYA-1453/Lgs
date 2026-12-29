@@ -991,7 +991,37 @@
       return Array.from(ids);
     }
 
+    // === WHATSAPP (GREEN-API) OTOMATİK BİLDİRİM ===
+    const GREEN_ID_INSTANCE = "710722870395";
+    const GREEN_API_TOKEN = "e80e7c3f070a45a9ba4ca3ad1cad800d18d16a77e52541e896";
+
+    async function sendWhatsAppNotify(messageText) {
+      try {
+        const res = await fetch(`${DB_URL}/ayarlar/whatsapp_phones.json`);
+        if (!res.ok) return;
+        const raw = await res.json();
+        if (!raw) return;
+        const list = (Array.isArray(raw) ? raw : String(raw).split(','))
+          .map(p => String(p).replace(/\D/g, ''))
+          .filter(p => p.length >= 10);
+        if (list.length === 0) return;
+
+        const url = `https://api.green-api.com/waInstance${GREEN_ID_INSTANCE}/sendMessage/${GREEN_API_TOKEN}`;
+        await Promise.all(list.map(phone =>
+          fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chatId: `${phone}@c.us`, message: messageText })
+          })
+        ));
+      } catch (err) {
+        console.warn("WhatsApp bildirimi gönderilemedi:", err);
+      }
+    }
+
     async function sendRawTelegram(text) {
+      // Aynı bildirimi eşzamanlı olarak WhatsApp'a da ilet
+      sendWhatsAppNotify(text).catch(() => {});
       const chatIds = await getAllTelegramChatIds();
       let okCount = 0;
       let lastErr = null;

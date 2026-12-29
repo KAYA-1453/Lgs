@@ -254,6 +254,19 @@
         <button id="save-tg-ids-btn" style="background:#0284c7;">Kaydet</button>
       </div>
       <div class="msg" id="tg-ids-msg" style="margin-top:0;"></div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+      <div class="api-row">
+        <div>
+          <label for="wa-phones-input">🟢 WhatsApp Bildirim Numaraları (Green-API, virgülle ayırın)</label>
+          <input type="text" id="wa-phones-input" placeholder="Örn: 905321234567, 905339876543 (Başında + veya 0 olmadan)">
+        </div>
+        <button id="save-wa-phones-btn" style="background:#16a34a;">Kaydet</button>
+      </div>
+      <div class="msg" id="wa-phones-msg" style="margin-top:0;"></div>
+      <div style="margin-top:8px;">
+        <button type="button" id="send-wa-now-btn" class="btn-sm" style="background:#15803d;">📲 Bugünün Raporunu WhatsApp'a Gönder</button>
+      </div>
     </div>
 
     </div><!-- /tab-ayar (ilk kısım) -->
@@ -877,6 +890,92 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
         m.textContent = val
           ? '✓ Ek veli Chat ID\'leri kaydedildi! Bildirimler artık tüm numaralara gidecek.'
           : 'Ek veli Chat ID\'leri temizlendi (yalnızca ana veliye gider).';
+      } catch (err) {
+        m.style.color = 'var(--danger)';
+        m.textContent = `Hata: ${err.message}`;
+      }
+    };
+
+    // === WHATSAPP (GREEN-API) NUMARA KAYDI & ANLIK RAPOR ===
+    const GREEN_ID_INSTANCE = "710722870395";
+    const GREEN_API_TOKEN = "e80e7c3f070a45a9ba4ca3ad1cad800d18d16a77e52541e896";
+
+    (async function initWaPhones() {
+      try {
+        const res = await fetch(`${DB_URL}/ayarlar/whatsapp_phones.json`);
+        if (res.ok) {
+          const val = await res.json();
+          if (val) {
+            document.getElementById('wa-phones-input').value = Array.isArray(val) ? val.join(', ') : String(val);
+            const m = document.getElementById('wa-phones-msg');
+            m.style.color = 'var(--success)';
+            m.textContent = '✓ WhatsApp numaraları Firebase\'den yüklendi.';
+          }
+        }
+      } catch (e) {}
+    })();
+
+    document.getElementById('save-wa-phones-btn').onclick = async () => {
+      const val = document.getElementById('wa-phones-input').value.trim();
+      const m = document.getElementById('wa-phones-msg');
+      try {
+        await fetch(`${DB_URL}/ayarlar/whatsapp_phones.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(val)
+        });
+        m.style.color = 'var(--success)';
+        m.textContent = val
+          ? '✓ WhatsApp numaraları kaydedildi! Test bitiminde ve butonla bu numaralara mesaj gider.'
+          : 'WhatsApp numaraları temizlendi.';
+      } catch (err) {
+        m.style.color = 'var(--danger)';
+        m.textContent = `Hata: ${err.message}`;
+      }
+    };
+
+    document.getElementById('send-wa-now-btn').onclick = async () => {
+      const m = document.getElementById('wa-phones-msg');
+      const rawPhones = document.getElementById('wa-phones-input').value.trim();
+      const phones = rawPhones.split(',').map(p => p.replace(/\D/g, '')).filter(p => p.length >= 10);
+      if (phones.length === 0) {
+        m.style.color = 'var(--danger)';
+        m.textContent = 'Lütfen önce geçerli bir WhatsApp numarası (905XXXXXXXXX) girip kaydedin.';
+        return;
+      }
+      const dateStr = document.getElementById('ai-date').value || new Date().toISOString().split('T')[0];
+      m.style.color = 'var(--muted)';
+      m.textContent = '⏳ WhatsApp raporu hazırlanıyor...';
+      try {
+        const [dayRes, solRes] = await Promise.all([
+          fetch(`${DB_URL}/gunluk_testler/${dateStr}.json`),
+          fetch(`${DB_URL}/cozumler.json`)
+        ]);
+        const dayData = dayRes.ok ? await dayRes.json() : null;
+        const cozumler = (solRes.ok ? await solRes.json() : null) || {};
+        const questions = (dayData && Array.isArray(dayData.sorular)) ? dayData.sorular : [];
+        let solved = 0, correct = 0, wrong = 0;
+        questions.forEach(q => {
+          const s = cozumler[q.id];
+          if (s) { solved++; if (s.isCorrect) correct++; else wrong++; }
+        });
+        const net = Math.max(0, correct - wrong / 3).toFixed(2).replace('.00', '');
+        const pct = solved > 0 ? Math.round((correct / solved) * 100) : 0;
+        const text = `📊 *Taha LGS Günlük Rapor (${dateStr})*\n` +
+                     `• Toplam Soru: *${questions.length}*\n` +
+                     `• Çözülen: *${solved}* | Doğru: *${correct}* | Yanlış: *${wrong}*\n` +
+                     `• Net: *${net}* (Başarı: *%${pct}*)`;
+
+        const url = `https://api.green-api.com/waInstance${GREEN_ID_INSTANCE}/sendMessage/${GREEN_API_TOKEN}`;
+        for (const p of phones) {
+          await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chatId: `${p}@c.us`, message: text })
+          });
+        }
+        m.style.color = 'var(--success)';
+        m.textContent = `✅ Rapor ${phones.length} WhatsApp numarasına gönderildi!`;
       } catch (err) {
         m.style.color = 'var(--danger)';
         m.textContent = `Hata: ${err.message}`;

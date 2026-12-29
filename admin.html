@@ -119,6 +119,54 @@
       display: none;
       white-space: pre-wrap;
     }
+
+    .tabs-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+      background: var(--card);
+      padding: 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    @media (max-width: 640px) {
+      .tabs-bar { grid-template-columns: repeat(2, 1fr); }
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 9px 10px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      justify-content: center;
+      text-align: center;
+    }
+    .tab-btn:hover { background: var(--bg); color: var(--text); }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .weekly-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .wk-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--danger);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .wk-title { font-size: 0.74rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .wk-val { font-size: 0.92rem; font-weight: 800; color: var(--text); margin-top: 3px; }
   </style>
   <script>
     (function() {
@@ -151,6 +199,18 @@
       <a href="index.html" class="btn-back">← Öğrenci Paneline Dön</a>
     </header>
 
+    <!-- HAFTALIK EN ÇOK HATA YAPILAN 3 KONU -->
+    <div id="weekly-top3" class="weekly-strip" style="display:none;"></div>
+
+    <!-- SEKMELİ (TAB) ÜST MENÜ -->
+    <div class="tabs-bar">
+      <button type="button" class="tab-btn active" data-tab="tab-uret">📝 Soru Üret</button>
+      <button type="button" class="tab-btn" data-tab="tab-analiz">📊 Analiz &amp; Takip</button>
+      <button type="button" class="tab-btn" data-tab="tab-pdf">📄 PDF Telafi</button>
+      <button type="button" class="tab-btn" data-tab="tab-ayar">⚙️ Ayarlar &amp; Yedek</button>
+    </div>
+
+    <div id="tab-ayar" class="tab-pane">
     <!-- 1. 3'LÜ API ANAHTAR HAVUZU -->
     <div class="card or-card">
       <h2>1. 3'lü Ücretsiz API Anahtar Havuzu (Tek Seferlik Ayar)</h2>
@@ -186,7 +246,9 @@
       <div class="msg" id="gemini-key-msg" style="margin-top:0;"></div>
     </div>
 
-        <!-- 2. PDF DENEME SONUÇ BELGESİ ANALİZİ -->
+    </div><!-- /tab-ayar (ilk kısım) -->
+    <div id="tab-pdf" class="tab-pane">
+    <!-- 2. PDF DENEME SONUÇ BELGESİ ANALİZİ -->
     <div class="card" style="border-left:4px solid #f59e0b;">
       <h2>2. 📄 Deneme Sonuç Belgesi (PDF) Yükle &amp; Eksik Konuları Analiz Et</h2>
       <p style="font-size:0.84rem; color:var(--muted); margin:0 0 12px;">
@@ -221,6 +283,8 @@
       </div>
     </div>
 
+    </div><!-- /tab-pdf -->
+    <div id="tab-uret" class="tab-pane active">
     <!-- 3. OTOMATİK GEÇİŞLİ (FAILOVER) SORU ÜRETİMİ -->
     <div class="card ai-card">
       <h2>3. 🚀 Otomatik Geçişli (Failover) LGS Soru &amp; Deneme Üretimi</h2>
@@ -270,6 +334,8 @@
       <div class="chain-log" id="chain-log"></div>
     </div>
 
+    </div><!-- /tab-uret -->
+    <div id="tab-analiz" class="tab-pane">
     <!-- 3. ÖĞRENCİ ÇÖZÜM ÖZETİ -->
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -349,6 +415,8 @@
       </div>
     </div>
 
+    </div><!-- /tab-analiz -->
+    <div id="tab-ayar-json" class="tab-pane">
     <!-- 4. MANUEL JSON YÜKLEME (YEDEK) -->
     <div class="card">
       <h2>7. Manuel JSON Soru Paketi Yükle (Yedek)</h2>
@@ -356,6 +424,7 @@
       <button id="upload-btn" style="margin-top:10px;">🚀 JSON'u Firebase'e Yükle</button>
       <div class="msg" id="upload-msg"></div>
     </div>
+    </div><!-- /tab-ayar-json -->
   </div>
 
   <script>
@@ -751,6 +820,23 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
       }
     }
     document.getElementById('refresh-btn').onclick = () => { loadSummary(); loadFirstErrors(); };
+
+    // === SEKMELİ (TAB) DÜZEN GEÇİŞİ ===
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        const pane = document.getElementById(target);
+        if (pane) pane.classList.add('active');
+        if (target === 'tab-ayar') {
+          const jsonPane = document.getElementById('tab-ayar-json');
+          if (jsonPane) jsonPane.classList.add('active');
+        }
+      };
+    });
+
     loadSummary();
 
     // === İLK HATA ANALİZİ (ilk_hatalar) ===
@@ -802,13 +888,43 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
             <td>${dersLabel}</td>
             <td style="font-size:0.82rem; color:var(--muted); max-width:260px;">${safeQ}...</td>
             <td><span class="badge-err">${it.selected || '?'}</span> / <span class="badge-ok">${it.dogruCevap || '?'}</span></td>
-            <td><button class="btn-sm err-row-gen" data-topic="${safeTopic}" style="background:#0d9488; padding:4px 8px; font-size:0.78rem;">+ 5 Soru Üret</button></td>
+            <td style="white-space:nowrap;">
+              <button class="btn-sm err-row-gen" data-topic="${safeTopic}" style="background:#0d9488; padding:4px 8px; font-size:0.76rem;">+5 Soru</button>
+              <button class="btn-sm err-row-arch" data-qid="${encodeURIComponent(it.questionId || '')}" style="background:#64748b; padding:4px 8px; font-size:0.76rem; margin-left:4px;">✓ Arşivle</button>
+            </td>
           </tr>`;
         }).join('');
 
         tbody.querySelectorAll('.err-row-gen').forEach(btn => {
           btn.onclick = () => generateTestForErrorTopic(btn.dataset.topic);
         });
+        tbody.querySelectorAll('.err-row-arch').forEach(btn => {
+          btn.onclick = async () => {
+            const qid = btn.dataset.qid;
+            if (!qid) return;
+            try {
+              await fetch(`${DB_URL}/ilk_hatalar/${qid}.json`, { method: 'DELETE' });
+              loadFirstErrors();
+            } catch (e) { console.error(e); }
+          };
+        });
+
+        // Haftalık en çok hata yapılan 3 konu şeridi
+        const wkEl = document.getElementById('weekly-top3');
+        if (wkEl) {
+          const top3 = Object.entries(topicCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
+          if (top3.length > 0) {
+            wkEl.style.display = 'grid';
+            wkEl.innerHTML = top3.map(([t, c], i) =>
+              `<div class="wk-card">
+                <div class="wk-title">🔥 Haftanın #${i + 1} Öncelikli Konusu</div>
+                <div class="wk-val">${t} <span style="color:var(--danger);">(${c} hata)</span></div>
+              </div>`
+            ).join('');
+          } else {
+            wkEl.style.display = 'none';
+          }
+        }
       } catch (err) {
         tbody.innerHTML = `<tr><td colspan="5" class="badge-err">Hata: ${err.message}</td></tr>`;
       }

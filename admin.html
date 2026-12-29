@@ -240,6 +240,7 @@
           <label for="ai-ders">Ders / Deneme Seçimi</label>
           <select id="ai-ders">
             <option value="LGS_DENEME">🏆 Tüm Dersler - LGS Genel Deneme (90 Soru)</option>
+            <option value="TUM_DERSLER_5">⚡ Tüm Dersler - 5'er Soru (Toplam 35 Soru)</option>
             <option value="Türkçe (Paragraf)">Türkçe (Paragraf)</option>
             <option value="Türkçe (Dil Bilgisi)">Türkçe (Dil Bilgisi)</option>
             <option value="Matematik">Matematik</option>
@@ -372,6 +373,16 @@
       { altDers: "Fen Bilimleri", count: 20 }
     ];
 
+    const TUM_DERSLER_5_PLAN = [
+      "Türkçe (Paragraf)",
+      "Türkçe (Dil Bilgisi)",
+      "Matematik",
+      "Fen Bilimleri",
+      "İnkılap Tarihi",
+      "Din Kültürü",
+      "İngilizce"
+    ];
+
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const logEl = document.getElementById('chain-log');
 
@@ -442,10 +453,15 @@
     const genBtn = document.getElementById('ai-generate-btn');
     dersSelect.onchange = () => {
       const isDeneme = dersSelect.value === 'LGS_DENEME';
-      countWrap.style.display = isDeneme ? 'none' : 'block';
-      genBtn.textContent = isDeneme
-        ? "🏆 Otomatik Havuz ile Gerçek LGS Denemesi Üret (90 Soru)"
-        : "🚀 Otomatik Havuz ile Üret ve Firebase'e Ekle";
+      const isTum5 = dersSelect.value === 'TUM_DERSLER_5';
+      countWrap.style.display = (isDeneme || isTum5) ? 'none' : 'block';
+      if (isDeneme) {
+        genBtn.textContent = "🏆 Otomatik Havuz ile Gerçek LGS Denemesi Üret (90 Soru)";
+      } else if (isTum5) {
+        genBtn.textContent = "⚡ Tüm Derslerden 5'er Soru Üret (Toplam 35 Soru)";
+      } else {
+        genBtn.textContent = "🚀 Otomatik Havuz ile Üret ve Firebase'e Ekle";
+      }
     };
     dersSelect.onchange();
 
@@ -615,9 +631,14 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
       msgEl.style.color = 'var(--muted)';
 
       try {
-        const plan = ders === 'LGS_DENEME'
-          ? LGS_DENEME_PLAN.map(s => ({ targetDers: "LGS Denemesi", altDers: s.altDers, count: s.count }))
-          : [{ targetDers: ders, altDers: ders, count: Number(document.getElementById('ai-count').value) }];
+        let plan;
+        if (ders === 'LGS_DENEME') {
+          plan = LGS_DENEME_PLAN.map(s => ({ targetDers: "LGS Denemesi", altDers: s.altDers, count: s.count }));
+        } else if (ders === 'TUM_DERSLER_5') {
+          plan = TUM_DERSLER_5_PLAN.map(d => ({ targetDers: d, altDers: d, count: 5 }));
+        } else {
+          plan = [{ targetDers: ders, altDers: ders, count: Number(document.getElementById('ai-count').value) }];
+        }
 
         const allNew = [];
         const ts = Date.now();

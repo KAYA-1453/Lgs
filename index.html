@@ -845,29 +845,44 @@
     };
 
 
-    const NTFY_URL = "https://ntfy.sh/1453-taha-lgs";
+    const TG_BOT_TOKEN = "9289812950:AAFkmUaJrpAp0dWBD_V6pxZRAcS2JUP3rsc";
+    const TG_CHAT_ID = "802140922";
 
-    function sendNtfyNotification(payload) {
+    async function sendTelegramNotification(payload) {
       const statusEl = document.getElementById('ntfy-status');
-      const message = `Tarih: ${payload.date} | Ders: ${payload.dersLabel} | ${payload.total} Soru (${payload.correct}D ${payload.wrong}Y ${payload.blank}B) | Net: ${payload.net} (%${payload.pct})`;
-      const title = "Taha LGS Testi Bitirdi";
-      const url = `${NTFY_URL}/publish?message=${encodeURIComponent(message)}&title=${encodeURIComponent(title)}&tags=books,checkered_flag&_t=${Date.now()}`;
+      const text =
+        `📚 *Taha LGS Testi Bitirdi*\n` +
+        `📅 *Tarih:* ${payload.date}\n` +
+        `📖 *Ders:* ${payload.dersLabel}\n` +
+        `📊 *Sonuç:* ${payload.total} Soru (${payload.correct}D • ${payload.wrong}Y • ${payload.blank}B)\n` +
+        `🎯 *LGS Net:* ${payload.net} (%${payload.pct})`;
 
-      // 1. Gizli iframe ile doğrudan sayfa isteği (CORS/CORB engeline takılmaz)
-      let frame = document.getElementById('ntfy-hidden-frame');
-      if (!frame) {
-        frame = document.createElement('iframe');
-        frame.id = 'ntfy-hidden-frame';
-        frame.style.display = 'none';
-        frame.setAttribute('referrerpolicy', 'no-referrer');
-        document.body.appendChild(frame);
-      }
-      frame.src = url;
-
-      // 2. Ekrana durum ve yedek tıklanabilir gönderim bağlantısı yaz
       if (statusEl) {
-        statusEl.style.color = 'var(--success)';
-        statusEl.innerHTML = `✓ Bildirim gönderildi. <br><a href="${url}" target="_blank" rel="noreferrer noopener" style="color:var(--primary); font-size:0.8rem; text-decoration:underline;">Gelmediyse buraya dokunarak gönder</a>`;
+        statusEl.style.color = 'var(--muted)';
+        statusEl.textContent = '⏳ Telegram bildirimi gönderiliyor...';
+      }
+
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: TG_CHAT_ID,
+            text,
+            parse_mode: 'Markdown'
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (statusEl) {
+          statusEl.style.color = 'var(--success)';
+          statusEl.textContent = '✓ Sonuç Telegram üzerinden veliye iletildi.';
+        }
+      } catch (err) {
+        console.error('Telegram bildirim hatası:', err);
+        if (statusEl) {
+          statusEl.style.color = 'var(--danger)';
+          statusEl.textContent = `⚠️ Telegram bildirimi gönderilemedi (${err.message}).`;
+        }
       }
     }
 
@@ -923,12 +938,12 @@
       retryBtn.style.display = wrong > 0 ? 'inline-flex' : 'none';
       retryBtn.textContent = `🔁 Yanlışlarımı Tekrar Çöz (${wrong})`;
 
-      // Veliye ntfy.sh bildirimi gönder
+      // Veliye Telegram Bot bildirimi gönder
       let dersLabel = selectedDers === "TÜMÜ" ? "Tüm Dersler" : selectedDers;
       if (selectedAltDers && selectedAltDers !== "TÜMÜ") {
         dersLabel += ` - ${selectedAltDers}`;
       }
-      sendNtfyNotification({
+      sendTelegramNotification({
         date: datePicker.value,
         dersLabel,
         total,

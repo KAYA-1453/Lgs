@@ -1001,8 +1001,9 @@
         if (!res.ok) return;
         const raw = await res.json();
         if (!raw) return;
-        const list = (Array.isArray(raw) ? raw : String(raw).split(','))
-          .map(p => String(p).replace(/\D/g, ''))
+        const arr = Array.isArray(raw) ? raw : String(raw).split(',');
+        const list = arr
+          .map(p => (typeof p === 'object' && p !== null ? String(p.phone || '') : String(p)).replace(/\D/g, ''))
           .filter(p => p.length >= 10);
         if (list.length === 0) return;
 

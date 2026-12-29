@@ -256,16 +256,22 @@
       <div class="msg" id="tg-ids-msg" style="margin-top:0;"></div>
 
       <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
-      <div class="api-row">
-        <div>
-          <label for="wa-phones-input">🟢 WhatsApp Bildirim Numaraları (Green-API, virgülle ayırın)</label>
-          <input type="text" id="wa-phones-input" placeholder="Örn: 905321234567, 905339876543 (Başında + veya 0 olmadan)">
+      <div style="margin-bottom:8px;">
+        <label for="wa-new-phone">🟢 WhatsApp Bildirim Numaraları (Firebase'de Saklanır)</label>
+        <div class="api-row" style="margin-bottom:6px;">
+          <div style="flex:2;">
+            <input type="text" id="wa-new-phone" placeholder="Örn: 905356279041 (Başında + veya 0 olmadan)">
+          </div>
+          <div style="flex:1;">
+            <input type="text" id="wa-new-label" placeholder="İsim (Örn: Baba, Anne)">
+          </div>
+          <button type="button" id="add-wa-phone-btn" style="background:#16a34a;">+ Ekle</button>
         </div>
-        <button id="save-wa-phones-btn" style="background:#16a34a;">Kaydet</button>
+        <div id="wa-phone-list" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;"></div>
       </div>
-      <div class="msg" id="wa-phones-msg" style="margin-top:0;"></div>
+      <div class="msg" id="wa-phones-msg" style="margin-top:6px;"></div>
       <div style="margin-top:8px;">
-        <button type="button" id="send-wa-now-btn" class="btn-sm" style="background:#15803d;">📲 Bugünün Raporunu WhatsApp'a Gönder</button>
+        <button type="button" id="send-wa-now-btn" class="btn-sm" style="background:#15803d;">📲 Bugünün Raporunu Tüm Kayıtlı Numaralara Gönder</button>
       </div>
     </div>
 
@@ -896,56 +902,132 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
       }
     };
 
-    // === WHATSAPP (GREEN-API) NUMARA KAYDI & ANLIK RAPOR ===
+    // === WHATSAPP (GREEN-API) DİNAMİK NUMARA YÖNETİMİ (EKLE / DÜZENLE / SİL) ===
     const GREEN_ID_INSTANCE = "710722870395";
     const GREEN_API_TOKEN = "e80e7c3f070a45a9ba4ca3ad1cad800d18d16a77e52541e896";
+    let waPhoneList = [];
+
+    function normalizeWaList(raw) {
+      if (!raw) return [];
+      if (Array.isArray(raw)) {
+        return raw.map(item => {
+          if (typeof item === "string") return { phone: item.replace(/\D/g, ""), label: "" };
+          return { phone: String(item.phone || "").replace(/\D/g, ""), label: item.label || "" };
+        }).filter(x => x.phone.length >= 10);
+      }
+      if (typeof raw === "string") {
+        return raw.split(",").map(s => s.replace(/\D/g, "")).filter(p => p.length >= 10).map(p => ({ phone: p, label: "" }));
+      }
+      return [];
+    }
+
+    async function saveWaListToFirebase(msgText) {
+      const m = document.getElementById("wa-phones-msg");
+      try {
+        await fetch(`${DB_URL}/ayarlar/whatsapp_phones.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(waPhoneList)
+        });
+        renderWaPhoneList();
+        if (msgText) {
+          m.style.color = "var(--success)";
+          m.textContent = msgText;
+        }
+      } catch (err) {
+        m.style.color = "var(--danger)";
+        m.textContent = `Firebase kayıt hatası: ${err.message}`;
+      }
+    }
+
+    function renderWaPhoneList() {
+      const box = document.getElementById("wa-phone-list");
+      if (!box) return;
+      if (waPhoneList.length === 0) {
+        box.innerHTML = `<div style="font-size:0.82rem; color:var(--muted); padding:6px 0;">Henüz kayıtlı WhatsApp numarası yok.</div>`;
+        return;
+      }
+      box.innerHTML = waPhoneList.map((item, idx) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:0.86rem;">
+          <div>
+            <strong>${item.label ? item.label + " — " : ""}${item.phone}</strong>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-sm wa-edit-btn" data-idx="${idx}" style="background:#0284c7; padding:4px 8px; font-size:0.76rem;">✏️ Düzenle</button>
+            <button type="button" class="btn-sm wa-del-btn" data-idx="${idx}" style="background:#dc2626; padding:4px 8px; font-size:0.76rem;">🗑️ Sil</button>
+          </div>
+        </div>
+      `).join("");
+
+      box.querySelectorAll(".wa-edit-btn").forEach(btn => {
+        btn.onclick = async () => {
+          const i = Number(btn.dataset.idx);
+          const cur = waPhoneList[i];
+          const newPhone = prompt("Yeni telefon numarası (905XXXXXXXXX):", cur.phone);
+          if (newPhone === null) return;
+          const clean = newPhone.replace(/\D/g, "");
+          if (clean.length < 10) {
+            alert("Geçerli bir numara girin (ör. 905356279041).");
+            return;
+          }
+          const newLabel = prompt("İsim / Açıklama (isteğe bağlı):", cur.label || "");
+          waPhoneList[i] = { phone: clean, label: (newLabel || "").trim() };
+          await saveWaListToFirebase("✓ Numara güncellendi ve Firebase'e kaydedildi.");
+        };
+      });
+
+      box.querySelectorAll(".wa-del-btn").forEach(btn => {
+        btn.onclick = async () => {
+          const i = Number(btn.dataset.idx);
+          const cur = waPhoneList[i];
+          if (!confirm(`${cur.label || cur.phone} numarasını silmek istediğinize emin misiniz?`)) return;
+          waPhoneList.splice(i, 1);
+          await saveWaListToFirebase("✓ Numara silindi ve Firebase güncellendi.");
+        };
+      });
+    }
 
     (async function initWaPhones() {
       try {
         const res = await fetch(`${DB_URL}/ayarlar/whatsapp_phones.json`);
         if (res.ok) {
-          const val = await res.json();
-          if (val) {
-            document.getElementById('wa-phones-input').value = Array.isArray(val) ? val.join(', ') : String(val);
-            const m = document.getElementById('wa-phones-msg');
-            m.style.color = 'var(--success)';
-            m.textContent = '✓ WhatsApp numaraları Firebase\'den yüklendi.';
-          }
+          waPhoneList = normalizeWaList(await res.json());
+          renderWaPhoneList();
         }
       } catch (e) {}
     })();
 
-    document.getElementById('save-wa-phones-btn').onclick = async () => {
-      const val = document.getElementById('wa-phones-input').value.trim();
-      const m = document.getElementById('wa-phones-msg');
-      try {
-        await fetch(`${DB_URL}/ayarlar/whatsapp_phones.json`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(val)
-        });
-        m.style.color = 'var(--success)';
-        m.textContent = val
-          ? '✓ WhatsApp numaraları kaydedildi! Test bitiminde ve butonla bu numaralara mesaj gider.'
-          : 'WhatsApp numaraları temizlendi.';
-      } catch (err) {
-        m.style.color = 'var(--danger)';
-        m.textContent = `Hata: ${err.message}`;
-      }
-    };
-
-    document.getElementById('send-wa-now-btn').onclick = async () => {
-      const m = document.getElementById('wa-phones-msg');
-      const rawPhones = document.getElementById('wa-phones-input').value.trim();
-      const phones = rawPhones.split(',').map(p => p.replace(/\D/g, '')).filter(p => p.length >= 10);
-      if (phones.length === 0) {
-        m.style.color = 'var(--danger)';
-        m.textContent = 'Lütfen önce geçerli bir WhatsApp numarası (905XXXXXXXXX) girip kaydedin.';
+    document.getElementById("add-wa-phone-btn").onclick = async () => {
+      const pInput = document.getElementById("wa-new-phone");
+      const lInput = document.getElementById("wa-new-label");
+      const m = document.getElementById("wa-phones-msg");
+      const clean = pInput.value.replace(/\D/g, "");
+      if (clean.length < 10) {
+        m.style.color = "var(--danger)";
+        m.textContent = "Lütfen geçerli bir numara girin (Örn: 905356279041).";
         return;
       }
-      const dateStr = document.getElementById('ai-date').value || new Date().toISOString().split('T')[0];
-      m.style.color = 'var(--muted)';
-      m.textContent = '⏳ WhatsApp raporu hazırlanıyor...';
+      if (waPhoneList.some(x => x.phone === clean)) {
+        m.style.color = "var(--warn)";
+        m.textContent = "Bu numara zaten listede kayıtlı.";
+        return;
+      }
+      waPhoneList.push({ phone: clean, label: lInput.value.trim() });
+      pInput.value = "";
+      lInput.value = "";
+      await saveWaListToFirebase("✓ Yeni numara eklendi ve Firebase'e kaydedildi!");
+    };
+
+    document.getElementById("send-wa-now-btn").onclick = async () => {
+      const m = document.getElementById("wa-phones-msg");
+      if (waPhoneList.length === 0) {
+        m.style.color = "var(--danger)";
+        m.textContent = "Lütfen önce en az bir WhatsApp numarası ekleyin.";
+        return;
+      }
+      const dateStr = document.getElementById("ai-date").value || new Date().toISOString().split("T")[0];
+      m.style.color = "var(--muted)";
+      m.textContent = "⏳ WhatsApp raporu hazırlanıyor...";
       try {
         const [dayRes, solRes] = await Promise.all([
           fetch(`${DB_URL}/gunluk_testler/${dateStr}.json`),
@@ -959,7 +1041,7 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
           const s = cozumler[q.id];
           if (s) { solved++; if (s.isCorrect) correct++; else wrong++; }
         });
-        const net = Math.max(0, correct - wrong / 3).toFixed(2).replace('.00', '');
+        const net = Math.max(0, correct - wrong / 3).toFixed(2).replace(".00", "");
         const pct = solved > 0 ? Math.round((correct / solved) * 100) : 0;
         const text = `📊 *Taha LGS Günlük Rapor (${dateStr})*\n` +
                      `• Toplam Soru: *${questions.length}*\n` +
@@ -967,17 +1049,17 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
                      `• Net: *${net}* (Başarı: *%${pct}*)`;
 
         const url = `https://api.green-api.com/waInstance${GREEN_ID_INSTANCE}/sendMessage/${GREEN_API_TOKEN}`;
-        for (const p of phones) {
+        for (const item of waPhoneList) {
           await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ chatId: `${p}@c.us`, message: text })
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chatId: `${item.phone}@c.us`, message: text })
           });
         }
-        m.style.color = 'var(--success)';
-        m.textContent = `✅ Rapor ${phones.length} WhatsApp numarasına gönderildi!`;
+        m.style.color = "var(--success)";
+        m.textContent = `✅ Rapor ${waPhoneList.length} WhatsApp numarasına gönderildi!`;
       } catch (err) {
-        m.style.color = 'var(--danger)';
+        m.style.color = "var(--danger)";
         m.textContent = `Hata: ${err.message}`;
       }
     };

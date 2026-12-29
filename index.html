@@ -963,17 +963,91 @@
 
 
     const TG_BOT_TOKEN = "9289812950:AAFkmUaJrpAp0dWBD_V6pxZRAcS2JUP3rsc";
-    const TG_CHAT_ID = "802140922";
+    const TG_DEFAULT_CHAT_IDS = ["802140922"];
+    let cachedExtraChatIds = null;
+
+    async function getAllTelegramChatIds() {
+      const ids = new Set(TG_DEFAULT_CHAT_IDS);
+      if (cachedExtraChatIds === null) {
+        try {
+          const res = await fetch(`${DB_URL}/ayarlar/telegram_chat_ids.json`);
+          if (res.ok) {
+            const val = await res.json();
+            if (typeof val === 'string') {
+              cachedExtraChatIds = val.split(',').map(s => s.trim()).filter(Boolean);
+            } else if (Array.isArray(val)) {
+              cachedExtraChatIds = val.map(s => String(s).trim()).filter(Boolean);
+            } else {
+              cachedExtraChatIds = [];
+            }
+          } else {
+            cachedExtraChatIds = [];
+          }
+        } catch (e) {
+          cachedExtraChatIds = [];
+        }
+      }
+      cachedExtraChatIds.forEach(id => ids.add(id));
+      return Array.from(ids);
+    }
+
+    async function sendRawTelegram(text) {
+      const chatIds = await getAllTelegramChatIds();
+      let okCount = 0;
+      let lastErr = null;
+      for (const cid of chatIds) {
+        try {
+          const res = await fetch(`https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: cid,
+              text,
+              parse_mode: 'Markdown'
+            })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          okCount++;
+        } catch (err) {
+          lastErr = err;
+          console.warn('Telegram gönderim hatası (' + cid + '):', err);
+        }
+      }
+      if (okCount === 0 && lastErr) throw lastErr;
+      return okCount;
+    }
 
     async function sendTelegramNotification(payload) {
       const statusEl = document.getElementById('ntfy-status');
+      let warnings = '';
+      if (payload.total > 0 && payload.pct < 50) {
+        warnings += `\n⚠️ *Düşük Başarı Uyarısı:* %${payload.pct} (Konu tekrarı önerilir)`;
+      }
+      if (payload.total >= 10 && payload.durationSec > 0 && payload.durationSec < payload.total * 10) {
+        warnings += `\n⚠️ *Çok Hızlı Çözüm Uyarısı:* ${payload.total} soru ${payload.duration} içinde bitti!`;
+      }
+
+      let wrongBlock = '';
+      if (payload.wrongDetails && payload.wrongDetails.length > 0) {
+        wrongBlock = `\n\n❌ *Yanlış Yapılan Sorular (${payload.wrongDetails.length}):*`;
+        payload.wrongDetails.slice(0, 6).forEach((w, idx) => {
+          const cleanQ = (w.soru || '').replace(/[_*`\[\]]/g, '').replace(/\s+/g, ' ').slice(0, 75);
+          wrongBlock += `\n${idx + 1}. *${w.ders}:* ${cleanQ}... (Verilen: ${w.selected} | Doğru: ${w.correct})`;
+        });
+        if (payload.wrongDetails.length > 6) {
+          wrongBlock += `\n... ve ${payload.wrongDetails.length - 6} yanlış daha.`;
+        }
+      }
+
       const text =
         `📚 *Taha LGS Testi Bitirdi*\n` +
         `📅 *Tarih:* ${payload.date}\n` +
         `📖 *Ders:* ${payload.dersLabel}\n` +
         `📊 *Sonuç:* ${payload.total} Soru (${payload.correct}D • ${payload.wrong}Y • ${payload.blank}B)\n` +
         `🎯 *LGS Net:* ${payload.net} (%${payload.pct})\n` +
-        `⏱ *Süre:* ${payload.duration || '00:00'}`;
+        `⏱ *Süre:* ${payload.duration || '00:00'}` +
+        warnings +
+        wrongBlock;
 
       if (statusEl) {
         statusEl.style.color = 'var(--muted)';
@@ -981,19 +1055,37 @@
       }
 
       try {
-        const res = await fetch(`https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: TG_CHAT_ID,
-            text,
-            parse_mode: 'Markdown'
-          })
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        await sendRawTelegram(text);
         if (statusEl) {
           statusEl.style.color = 'var(--success)';
           statusEl.textContent = '✓ Sonuç Telegram üzerinden veliye iletildi.';
+        }
+
+        // Günün TÜM soruları çözüldüyse ayrıca Gün Sonu Karnesi gönder
+        const allTot = allQuestions.length;
+        const allSol = countSolvedFor(allQuestions);
+        if (allTot > 0 && allSol === allTot && !window._dailyReportSentForDate?.[payload.date]) {
+          window._dailyReportSentForDate = window._dailyReportSentForDate || {};
+          window._dailyReportSentForDate[payload.date] = true;
+          let dCorr = 0, dWrong = 0;
+          const byDers = {};
+          allQuestions.forEach(q => {
+            const dName = getDersLabel(q);
+            if (!byDers[dName]) byDers[dName] = { d: 0, y: 0, t: 0 };
+            byDers[dName].t++;
+            const s = solutions[q.id];
+            if (s && s.isCorrect) { dCorr++; byDers[dName].d++; }
+            else if (s) { dWrong++; byDers[dName].y++; }
+          });
+          const dNet = Math.max(0, dCorr - (dWrong / 3)).toFixed(2).replace('.00', '');
+          const dPct = Math.round((dCorr / allTot) * 100);
+          let karne = `🏆 *GÜN SONU KARNESİ (${payload.date})*\n` +
+            `Tüm günlük görev tamamlandı! (${allTot}/${allTot} Soru)\n` +
+            `Toplam: ${dCorr}D • ${dWrong}Y | Net: ${dNet} (%${dPct})\n\n*Ders Bazlı Özet:*`;
+          Object.entries(byDers).forEach(([dn, st]) => {
+            karne += `\n• ${dn}: ${st.d}D ${st.y}Y (${st.t} soru)`;
+          });
+          sendRawTelegram(karne).catch(() => {});
         }
       } catch (err) {
         console.error('Telegram bildirim hatası:', err);
@@ -1061,6 +1153,14 @@
       if (selectedAltDers && selectedAltDers !== "TÜMÜ") {
         dersLabel += ` - ${selectedAltDers}`;
       }
+      const wrongDetails = filteredQuestions
+        .filter(q => solutions[q.id] && !solutions[q.id].isCorrect)
+        .map(q => ({
+          ders: q.altDers || getDersLabel(q),
+          soru: q.soru || '',
+          selected: solutions[q.id].selected || '?',
+          correct: q.dogruCevap || '?'
+        }));
       sendTelegramNotification({
         date: datePicker.value,
         dersLabel,
@@ -1070,7 +1170,9 @@
         blank,
         net: net.toFixed(2).replace('.00', ''),
         pct,
-        duration: formatDuration(timerSeconds)
+        duration: formatDuration(timerSeconds),
+        durationSec: timerSeconds,
+        wrongDetails
       });
 
       // Yukarıdaki istatistikleri ve alt ders kartlarını tazele
@@ -1293,6 +1395,14 @@ D) ${opts.D || ''}`;
         const safeText = hintText.replace(/</g, '&lt;').replace(/\n/g, '<br>');
         hintBox.innerHTML = `<strong>💡 Nasıl Çözülür? (Doğru cevap gizlidir):</strong><br>${safeText}`;
         hintBtn.textContent = '✓ İpucu Alındı';
+
+        // Veliye anlık Telegram ipucu kullanım bildirimi
+        const cleanHintQ = (q.soru || '').replace(/[_*`\[\]]/g, '').replace(/\s+/g, ' ').slice(0, 85);
+        sendRawTelegram(
+          `💡 *Taha İpucu Kullandı*\n` +
+          `📖 *Ders:* ${q.altDers || getDersLabel(q)}\n` +
+          `❓ *Soru:* ${cleanHintQ}...`
+        ).catch(() => {});
 
         // Veli panelinde takip edebilmek için Firebase'e ipucu kullanım kaydı bırak
         fetch(`${DB_URL}/ipucu_kullanim/${encodeURIComponent(q.id)}.json`, {

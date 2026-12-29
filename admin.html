@@ -244,6 +244,16 @@
         <button id="save-gemini-btn" style="background:var(--ai);">Kaydet</button>
       </div>
       <div class="msg" id="gemini-key-msg" style="margin-top:0;"></div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+      <div class="api-row">
+        <div>
+          <label for="tg-extra-ids">📲 Telegram Ek Veli Chat ID'leri (İsteğe Bağlı, virgülle ayırın)</label>
+          <input type="text" id="tg-extra-ids" placeholder="Örn: 123456789, 987654321 (802140922 zaten kayıtlı)">
+        </div>
+        <button id="save-tg-ids-btn" style="background:#0284c7;">Kaydet</button>
+      </div>
+      <div class="msg" id="tg-ids-msg" style="margin-top:0;"></div>
     </div>
 
     </div><!-- /tab-ayar (ilk kısım) -->
@@ -836,6 +846,42 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
         }
       };
     });
+
+
+    // === TELEGRAM EK VELİ CHAT ID KAYDI ===
+    (async function initExtraTgIds() {
+      try {
+        const res = await fetch(`${DB_URL}/ayarlar/telegram_chat_ids.json`);
+        if (res.ok) {
+          const val = await res.json();
+          if (val) {
+            document.getElementById('tg-extra-ids').value = Array.isArray(val) ? val.join(', ') : String(val);
+            const m = document.getElementById('tg-ids-msg');
+            m.style.color = 'var(--success)';
+            m.textContent = '✓ Ek veli Chat ID listesi Firebase'den yüklendi.';
+          }
+        }
+      } catch (e) {}
+    })();
+
+    document.getElementById('save-tg-ids-btn').onclick = async () => {
+      const val = document.getElementById('tg-extra-ids').value.trim();
+      const m = document.getElementById('tg-ids-msg');
+      try {
+        await fetch(`${DB_URL}/ayarlar/telegram_chat_ids.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(val)
+        });
+        m.style.color = 'var(--success)';
+        m.textContent = val
+          ? '✓ Ek veli Chat ID'leri kaydedildi! Bildirimler artık tüm numaralara gidecek.'
+          : 'Ek veli Chat ID'leri temizlendi (yalnızca ana veliye gider).';
+      } catch (err) {
+        m.style.color = 'var(--danger)';
+        m.textContent = `Hata: ${err.message}`;
+      }
+    };
 
     loadSummary();
 

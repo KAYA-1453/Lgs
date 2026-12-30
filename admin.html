@@ -211,39 +211,78 @@
     </div>
 
     <div id="tab-ayar" class="tab-pane">
-    <!-- 1. 3'LÜ API ANAHTAR HAVUZU -->
+    <!-- 1. 7'Lİ ÜCRETSİZ API ANAHTAR HAVUZU (EN YÜKSEK KOTADAN DÜŞÜĞE) -->
     <div class="card or-card">
-      <h2>3'lü Ücretsiz API Anahtar Havuzu (Tek Seferlik Ayar)</h2>
+      <h2>7'li Ücretsiz API Anahtar Havuzu (Kotaya Göre Sıralı &amp; Firebase Eşitlemeli)</h2>
       <p style="font-size:0.84rem; color:var(--muted); margin:0 0 12px;">
-        Anahtarlarınız sadece bu tarayıcıda (<code>localStorage</code>) saklanır. En az birini kaydetmeniz yeterlidir; kayıtlı olanların tamamı <strong>otomatik yedekli (failover)</strong> çalışır.
+        Tüm anahtarlarınız hem bu tarayıcıda hem de <strong>Firebase (<code>ayarlar/api_keys</code>)</strong> üzerinde saklanır; başka cihazdan açsanız bile otomatik yüklenir. Sistem en yüksek günlük kotadan düşüğe doğru <strong>otomatik yedekli (failover)</strong> çalışır.
       </p>
 
       <div class="api-row">
         <div>
-          <label for="or-key-input">🌐 OpenRouter API Key (Öncelik 1 - Ücretsiz <code>:free</code> Modeller)</label>
-          <input type="password" id="or-key-input" placeholder="sk-or-v1-...">
-        </div>
-        <button id="save-or-btn" style="background:var(--or);">Kaydet</button>
-      </div>
-      <div class="msg" id="or-key-msg" style="margin-top:0; margin-bottom:12px;"></div>
-
-      <div class="api-row">
-        <div>
-          <label for="groq-key-input">⚡ Groq API Key (Öncelik 2 - Çok Hızlı)</label>
+          <label for="groq-key-input">1️⃣ Groq API Key (En Yüksek Günlük Token - Çok Hızlı)</label>
           <input type="password" id="groq-key-input" placeholder="gsk_...">
         </div>
         <button id="save-groq-btn" style="background:var(--groq);">Kaydet</button>
       </div>
-      <div class="msg" id="groq-key-msg" style="margin-top:0; margin-bottom:12px;"></div>
+      <div class="msg" id="groq-key-msg" style="margin-top:0; margin-bottom:10px;"></div>
 
       <div class="api-row">
         <div>
-          <label for="gemini-key-input">✨ Gemini API Key (Öncelik 3 - Yedek)</label>
+          <label for="gemini-key-input">2️⃣ Gemini API Key (Geniş Günlük Kota - Flash)</label>
           <input type="password" id="gemini-key-input" placeholder="AIzaSy...">
         </div>
         <button id="save-gemini-btn" style="background:var(--ai);">Kaydet</button>
       </div>
-      <div class="msg" id="gemini-key-msg" style="margin-top:0;"></div>
+      <div class="msg" id="gemini-key-msg" style="margin-top:0; margin-bottom:10px;"></div>
+
+      <div class="api-row">
+        <div>
+          <label for="cf-account-input">3️⃣ Cloudflare Account ID &amp; API Token (Günde 10.000 Neurons)</label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="cf-account-input" placeholder="Account ID" style="flex:1;">
+            <input type="password" id="cf-token-input" placeholder="API Token" style="flex:1.4;">
+          </div>
+        </div>
+        <button id="save-cf-btn" style="background:#f97316;">Kaydet</button>
+      </div>
+      <div class="msg" id="cf-key-msg" style="margin-top:0; margin-bottom:10px;"></div>
+
+      <div class="api-row">
+        <div>
+          <label for="sambanova-key-input">4️⃣ SambaNova API Key (Günde 200K Token / 20 İstek)</label>
+          <input type="password" id="sambanova-key-input" placeholder="...">
+        </div>
+        <button id="save-sambanova-btn" style="background:#0ea5e9;">Kaydet</button>
+      </div>
+      <div class="msg" id="sambanova-key-msg" style="margin-top:0; margin-bottom:10px;"></div>
+
+      <div class="api-row">
+        <div>
+          <label for="nvidia-key-input">5️⃣ NVIDIA NIM API Key (build.nvidia.com Ücretsiz)</label>
+          <input type="password" id="nvidia-key-input" placeholder="nvapi-...">
+        </div>
+        <button id="save-nvidia-btn" style="background:#16a34a;">Kaydet</button>
+      </div>
+      <div class="msg" id="nvidia-key-msg" style="margin-top:0; margin-bottom:10px;"></div>
+
+      <div class="api-row">
+        <div>
+          <label for="cohere-key-input">6️⃣ Cohere Trial Key (Aylık 1.000 Ücretsiz İstek)</label>
+          <input type="password" id="cohere-key-input" placeholder="...">
+        </div>
+        <button id="save-cohere-btn" style="background:#6366f1;">Kaydet</button>
+      </div>
+      <div class="msg" id="cohere-key-msg" style="margin-top:0; margin-bottom:10px;"></div>
+
+      <div class="api-row">
+        <div>
+          <label for="or-key-input">7️⃣ OpenRouter API Key (Günde 50 Ücretsiz <code>:free</code> İstek)</label>
+          <input type="password" id="or-key-input" placeholder="sk-or-v1-...">
+        </div>
+        <button id="save-or-btn" style="background:var(--or);">Kaydet</button>
+      </div>
+      <div class="msg" id="or-key-msg" style="margin-top:0;"></div>
 
       <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
       <div class="api-row">
@@ -518,6 +557,11 @@
     const OR_KEY_STORAGE = "taha_lgs_openrouter_api_key";
     const GROQ_KEY_STORAGE = "taha_lgs_groq_api_key";
     const GEMINI_KEY_STORAGE = "taha_lgs_gemini_api_key";
+    const CF_ACCOUNT_STORAGE = "taha_lgs_cf_account_id";
+    const CF_TOKEN_STORAGE = "taha_lgs_cf_api_token";
+    const SAMBANOVA_KEY_STORAGE = "taha_lgs_sambanova_api_key";
+    const NVIDIA_KEY_STORAGE = "taha_lgs_nvidia_api_key";
+    const COHERE_KEY_STORAGE = "taha_lgs_cohere_api_key";
 
     const LGS_DENEME_PLAN = [
       { altDers: "Türkçe", count: 20 },
@@ -563,12 +607,71 @@
     initKeyUI(OR_KEY_STORAGE, 'or-key-input', 'or-key-msg', 'OpenRouter anahtarı');
     initKeyUI(GROQ_KEY_STORAGE, 'groq-key-input', 'groq-key-msg', 'Groq anahtarı');
     initKeyUI(GEMINI_KEY_STORAGE, 'gemini-key-input', 'gemini-key-msg', 'Gemini anahtarı');
+    initKeyUI(SAMBANOVA_KEY_STORAGE, 'sambanova-key-input', 'sambanova-key-msg', 'SambaNova anahtarı');
+    initKeyUI(NVIDIA_KEY_STORAGE, 'nvidia-key-input', 'nvidia-key-msg', 'NVIDIA NIM anahtarı');
+    initKeyUI(COHERE_KEY_STORAGE, 'cohere-key-input', 'cohere-key-msg', 'Cohere anahtarı');
+    (function initCfUI() {
+      const acc = localStorage.getItem(CF_ACCOUNT_STORAGE) || "";
+      const tok = localStorage.getItem(CF_TOKEN_STORAGE) || "";
+      if (acc) document.getElementById('cf-account-input').value = acc;
+      if (tok) document.getElementById('cf-token-input').value = tok;
+      if (acc && tok) {
+        const m = document.getElementById('cf-key-msg');
+        m.style.color = 'var(--success)';
+        m.textContent = '✓ Cloudflare Workers AI bilgileri kayıtlı.';
+      }
+    })();
+
+    // Firebase'den kayıtlı tüm anahtarları otomatik çekip arayüzü doldur
+    (async function loadKeysFromFirebase() {
+      try {
+        const res = await fetch(`${DB_URL}/ayarlar/api_keys.json`);
+        if (!res.ok) return;
+        const remote = await res.json();
+        if (!remote) return;
+        const pairs = [
+          ['openrouter', OR_KEY_STORAGE, 'or-key-input', 'or-key-msg', 'OpenRouter anahtarı'],
+          ['groq', GROQ_KEY_STORAGE, 'groq-key-input', 'groq-key-msg', 'Groq anahtarı'],
+          ['gemini', GEMINI_KEY_STORAGE, 'gemini-key-input', 'gemini-key-msg', 'Gemini anahtarı'],
+          ['sambanova', SAMBANOVA_KEY_STORAGE, 'sambanova-key-input', 'sambanova-key-msg', 'SambaNova anahtarı'],
+          ['nvidia', NVIDIA_KEY_STORAGE, 'nvidia-key-input', 'nvidia-key-msg', 'NVIDIA NIM anahtarı'],
+          ['cohere', COHERE_KEY_STORAGE, 'cohere-key-input', 'cohere-key-msg', 'Cohere anahtarı']
+        ];
+        pairs.forEach(([keyName, storageKey, inputId, msgId, label]) => {
+          if (remote[keyName] && !localStorage.getItem(storageKey)) {
+            localStorage.setItem(storageKey, remote[keyName]);
+            document.getElementById(inputId).value = remote[keyName];
+            const m = document.getElementById(msgId);
+            m.style.color = 'var(--success)';
+            m.textContent = `✓ ${label} Firebase'den yüklendi.`;
+          }
+        });
+        if (remote.cloudflare_account && !localStorage.getItem(CF_ACCOUNT_STORAGE)) {
+          localStorage.setItem(CF_ACCOUNT_STORAGE, remote.cloudflare_account);
+          document.getElementById('cf-account-input').value = remote.cloudflare_account;
+        }
+        if (remote.cloudflare_token && !localStorage.getItem(CF_TOKEN_STORAGE)) {
+          localStorage.setItem(CF_TOKEN_STORAGE, remote.cloudflare_token);
+          document.getElementById('cf-token-input').value = remote.cloudflare_token;
+        }
+        if (remote.cloudflare_account && remote.cloudflare_token) {
+          const m = document.getElementById('cf-key-msg');
+          m.style.color = 'var(--success)';
+          m.textContent = "✓ Cloudflare Workers AI bilgileri Firebase'den yüklendi.";
+        }
+      } catch (e) {}
+    })();
 
     async function syncKeysToFirebase() {
       const payload = {
         openrouter: localStorage.getItem(OR_KEY_STORAGE) || "",
         groq: localStorage.getItem(GROQ_KEY_STORAGE) || "",
         gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || "",
+        cloudflare_account: localStorage.getItem(CF_ACCOUNT_STORAGE) || "",
+        cloudflare_token: localStorage.getItem(CF_TOKEN_STORAGE) || "",
+        sambanova: localStorage.getItem(SAMBANOVA_KEY_STORAGE) || "",
+        nvidia: localStorage.getItem(NVIDIA_KEY_STORAGE) || "",
+        cohere: localStorage.getItem(COHERE_KEY_STORAGE) || "",
         updatedAt: Date.now()
       };
       try {
@@ -580,6 +683,23 @@
       } catch (err) {
         console.warn("API anahtarları Firebase'e senkronize edilemedi:", err);
       }
+    }
+
+    function getAllConfiguredKeys() {
+      return {
+        groq: localStorage.getItem(GROQ_KEY_STORAGE) || document.getElementById('groq-key-input')?.value.trim() || "",
+        gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || document.getElementById('gemini-key-input')?.value.trim() || "",
+        cloudflare_account: localStorage.getItem(CF_ACCOUNT_STORAGE) || document.getElementById('cf-account-input')?.value.trim() || "",
+        cloudflare_token: localStorage.getItem(CF_TOKEN_STORAGE) || document.getElementById('cf-token-input')?.value.trim() || "",
+        sambanova: localStorage.getItem(SAMBANOVA_KEY_STORAGE) || document.getElementById('sambanova-key-input')?.value.trim() || "",
+        nvidia: localStorage.getItem(NVIDIA_KEY_STORAGE) || document.getElementById('nvidia-key-input')?.value.trim() || "",
+        cohere: localStorage.getItem(COHERE_KEY_STORAGE) || document.getElementById('cohere-key-input')?.value.trim() || "",
+        openrouter: localStorage.getItem(OR_KEY_STORAGE) || document.getElementById('or-key-input')?.value.trim() || ""
+      };
+    }
+
+    function hasAnyApiKey(keys) {
+      return !!(keys.groq || keys.gemini || (keys.cloudflare_account && keys.cloudflare_token) || keys.sambanova || keys.nvidia || keys.cohere || keys.openrouter);
     }
 
     function bindSaveKey(btnId, inputId, storageKey, msgId, label) {
@@ -596,12 +716,33 @@
         localStorage.setItem(storageKey, val);
         await syncKeysToFirebase();
         m.style.color = 'var(--success)';
-        m.textContent = `✓ ${label} kaydedildi ve öğrenci cihazları için Firebase ile eşitlendi!`;
+        m.textContent = `✓ ${label} kaydedildi ve Firebase ile eşitlendi!`;
       };
     }
     bindSaveKey('save-or-btn', 'or-key-input', OR_KEY_STORAGE, 'or-key-msg', 'OpenRouter anahtarı');
     bindSaveKey('save-groq-btn', 'groq-key-input', GROQ_KEY_STORAGE, 'groq-key-msg', 'Groq anahtarı');
     bindSaveKey('save-gemini-btn', 'gemini-key-input', GEMINI_KEY_STORAGE, 'gemini-key-msg', 'Gemini anahtarı');
+    bindSaveKey('save-sambanova-btn', 'sambanova-key-input', SAMBANOVA_KEY_STORAGE, 'sambanova-key-msg', 'SambaNova anahtarı');
+    bindSaveKey('save-nvidia-btn', 'nvidia-key-input', NVIDIA_KEY_STORAGE, 'nvidia-key-msg', 'NVIDIA NIM anahtarı');
+    bindSaveKey('save-cohere-btn', 'cohere-key-input', COHERE_KEY_STORAGE, 'cohere-key-msg', 'Cohere anahtarı');
+    document.getElementById('save-cf-btn').onclick = async () => {
+      const acc = document.getElementById('cf-account-input').value.trim();
+      const tok = document.getElementById('cf-token-input').value.trim();
+      const m = document.getElementById('cf-key-msg');
+      if (!acc || !tok) {
+        localStorage.removeItem(CF_ACCOUNT_STORAGE);
+        localStorage.removeItem(CF_TOKEN_STORAGE);
+        await syncKeysToFirebase();
+        m.style.color = 'var(--muted)';
+        m.textContent = 'Cloudflare bilgileri silindi ve Firebase güncellendi.';
+        return;
+      }
+      localStorage.setItem(CF_ACCOUNT_STORAGE, acc);
+      localStorage.setItem(CF_TOKEN_STORAGE, tok);
+      await syncKeysToFirebase();
+      m.style.color = 'var(--success)';
+      m.textContent = '✓ Cloudflare Workers AI bilgileri kaydedildi ve Firebase ile eşitlendi!';
+    };
 
     const dersSelect = document.getElementById('ai-ders');
     const countWrap = document.getElementById('count-wrap');
@@ -856,12 +997,104 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
       return parseQuestions(data.candidates?.[0]?.content?.parts?.[0]?.text || "");
     }
 
-    // Otomatik Failover Zinciri: OpenRouter -> Groq -> Gemini
+    async function callCloudflareAI(accountId, apiToken, dersAdi, count, konu) {
+      const prompt = buildPrompt(dersAdi, count, konu);
+      const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/chat/completions`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiToken}`
+        },
+        body: JSON.stringify({
+          model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          messages: [
+            { role: "system", content: "Sadece geçerli JSON üreten bir LGS soru yazarısın." },
+            { role: "user", content: prompt }
+          ],
+          temperature: 0.7
+        })
+      });
+      if (!res.ok) throw new Error(`Cloudflare HTTP ${res.status}`);
+      const data = await res.json();
+      return parseQuestions(data.choices?.[0]?.message?.content || "");
+    }
+
+    async function callSambaNova(apiKey, dersAdi, count, konu) {
+      const prompt = buildPrompt(dersAdi, count, konu);
+      const res = await fetch("https://api.sambanova.ai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model: "gpt-oss-120b",
+          messages: [
+            { role: "system", content: "Sadece geçerli JSON üreten bir LGS soru yazarısın." },
+            { role: "user", content: prompt }
+          ],
+          temperature: 0.7
+        })
+      });
+      if (!res.ok) throw new Error(`SambaNova HTTP ${res.status}`);
+      const data = await res.json();
+      return parseQuestions(data.choices?.[0]?.message?.content || "");
+    }
+
+    async function callNvidiaNim(apiKey, dersAdi, count, konu) {
+      const prompt = buildPrompt(dersAdi, count, konu);
+      const res = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model: "nvidia/nemotron-3.5-bolt-e4b",
+          messages: [
+            { role: "system", content: "Sadece geçerli JSON üreten bir LGS soru yazarısın." },
+            { role: "user", content: prompt }
+          ],
+          temperature: 0.7
+        })
+      });
+      if (!res.ok) throw new Error(`NVIDIA NIM HTTP ${res.status}`);
+      const data = await res.json();
+      return parseQuestions(data.choices?.[0]?.message?.content || "");
+    }
+
+    async function callCohere(apiKey, dersAdi, count, konu) {
+      const prompt = buildPrompt(dersAdi, count, konu);
+      const res = await fetch("https://api.cohere.com/v2/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model: "command-r-08-2024",
+          messages: [{ role: "user", content: prompt }],
+          temperature: 0.7
+        })
+      });
+      if (!res.ok) throw new Error(`Cohere HTTP ${res.status}`);
+      const data = await res.json();
+      const text = data.message?.content?.[0]?.text || "";
+      return parseQuestions(text);
+    }
+
+    // Otomatik Failover Zinciri (Kotası En Fazladan Aza Doğru):
+    // Groq -> Gemini -> Cloudflare Workers AI -> SambaNova -> NVIDIA NIM -> Cohere -> OpenRouter
     async function fetchBatchWithFailover(dersAdi, count, konu, keys) {
       const chain = [];
-      if (keys.openrouter) chain.push({ name: "OpenRouter", fn: () => callOpenRouter(keys.openrouter, dersAdi, count, konu) });
       if (keys.groq) chain.push({ name: "Groq", fn: () => callGroq(keys.groq, dersAdi, count, konu) });
       if (keys.gemini) chain.push({ name: "Gemini", fn: () => callGemini(keys.gemini, dersAdi, count, konu) });
+      if (keys.cloudflare_account && keys.cloudflare_token) chain.push({ name: "Cloudflare AI", fn: () => callCloudflareAI(keys.cloudflare_account, keys.cloudflare_token, dersAdi, count, konu) });
+      if (keys.sambanova) chain.push({ name: "SambaNova", fn: () => callSambaNova(keys.sambanova, dersAdi, count, konu) });
+      if (keys.nvidia) chain.push({ name: "NVIDIA NIM", fn: () => callNvidiaNim(keys.nvidia, dersAdi, count, konu) });
+      if (keys.cohere) chain.push({ name: "Cohere", fn: () => callCohere(keys.cohere, dersAdi, count, konu) });
+      if (keys.openrouter) chain.push({ name: "OpenRouter", fn: () => callOpenRouter(keys.openrouter, dersAdi, count, konu) });
 
       for (let round = 1; round <= 2; round++) {
         for (const p of chain) {
@@ -883,16 +1116,12 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
     }
 
     genBtn.onclick = async () => {
-      const keys = {
-        openrouter: localStorage.getItem(OR_KEY_STORAGE) || document.getElementById('or-key-input').value.trim(),
-        groq: localStorage.getItem(GROQ_KEY_STORAGE) || document.getElementById('groq-key-input').value.trim(),
-        gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || document.getElementById('gemini-key-input').value.trim()
-      };
+      const keys = getAllConfiguredKeys();
 
       const msgEl = document.getElementById('ai-msg');
       logEl.textContent = "";
 
-      if (!keys.openrouter && !keys.groq && !keys.gemini) {
+      if (!hasAnyApiKey(keys)) {
         msgEl.style.color = 'var(--danger)';
         msgEl.textContent = 'Lütfen yukarıdaki en az bir API anahtarını (OpenRouter, Groq veya Gemini) girip kaydedin.';
         return;
@@ -1351,12 +1580,8 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
         return;
       }
       const msgEl = document.getElementById('err-action-msg');
-      const keys = {
-        openrouter: localStorage.getItem(OR_KEY_STORAGE) || document.getElementById('or-key-input').value.trim(),
-        groq: localStorage.getItem(GROQ_KEY_STORAGE) || document.getElementById('groq-key-input').value.trim(),
-        gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || document.getElementById('gemini-key-input').value.trim()
-      };
-      if (!keys.openrouter && !keys.groq && !keys.gemini) {
+      const keys = getAllConfiguredKeys();
+      if (!hasAnyApiKey(keys)) {
         msgEl.style.color = 'var(--danger)';
         msgEl.textContent = 'Lütfen yukarıdan en az bir API anahtarı kaydedin.';
         return;
@@ -1575,12 +1800,8 @@ ${truncated}`;
         return;
       }
 
-      const keys = {
-        openrouter: localStorage.getItem(OR_KEY_STORAGE) || document.getElementById('or-key-input').value.trim(),
-        groq: localStorage.getItem(GROQ_KEY_STORAGE) || document.getElementById('groq-key-input').value.trim(),
-        gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || document.getElementById('gemini-key-input').value.trim()
-      };
-      if (!keys.openrouter && !keys.groq && !keys.gemini) {
+      const keys = getAllConfiguredKeys();
+      if (!hasAnyApiKey(keys)) {
         msgEl.style.color = 'var(--danger)';
         msgEl.textContent = 'PDF analizi için yukarıdan en az bir API anahtarı (OpenRouter, Groq veya Gemini) kaydedin.';
         return;
@@ -1661,12 +1882,8 @@ ${truncated}`;
         return;
       }
 
-      const keys = {
-        openrouter: localStorage.getItem(OR_KEY_STORAGE) || document.getElementById('or-key-input').value.trim(),
-        groq: localStorage.getItem(GROQ_KEY_STORAGE) || document.getElementById('groq-key-input').value.trim(),
-        gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || document.getElementById('gemini-key-input').value.trim()
-      };
-      if (!keys.openrouter && !keys.groq && !keys.gemini) {
+      const keys = getAllConfiguredKeys();
+      if (!hasAnyApiKey(keys)) {
         telafiMsg.style.color = 'var(--danger)';
         telafiMsg.textContent = 'Lütfen yukarıdan en az bir API anahtarı kaydedin.';
         return;

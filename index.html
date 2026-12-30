@@ -443,6 +443,163 @@
       scrollbar-width: thin;
     }
     .q-dot { flex: 0 0 auto; }
+
+    /* === YÜZEN AI ASİSTAN & İSTEK BALONCUĞU === */
+    .ai-fab {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 9999;
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.15s;
+    }
+    .ai-fab:hover { transform: translateY(-2px); }
+    .ai-drawer {
+      display: none;
+      position: fixed;
+      right: 18px;
+      bottom: 72px;
+      width: 340px;
+      max-width: calc(100vw - 24px);
+      height: 460px;
+      max-height: calc(100vh - 96px);
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 14px 40px rgba(15, 23, 42, 0.22);
+      z-index: 9998;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .ai-drawer.open { display: flex; }
+    .ai-drawer-head {
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      color: #fff;
+      padding: 11px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .ai-close-btn {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      width: 28px;
+      height: 28px;
+      cursor: pointer;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .ai-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .ai-tab {
+      padding: 9px 6px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+    }
+    .ai-tab.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: #fff;
+    }
+    .ai-pane { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+    .ai-pane.active { display: flex; }
+    .ai-msgs {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: #f8fafc;
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+    .ai-bubble {
+      padding: 8px 11px;
+      border-radius: 12px;
+      max-width: 90%;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .ai-bubble.user {
+      align-self: flex-end;
+      background: var(--primary);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .ai-bubble.bot {
+      align-self: flex-start;
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .ai-input-row {
+      display: flex;
+      gap: 6px;
+      padding: 8px;
+      border-top: 1px solid var(--border);
+      background: #fff;
+    }
+    .ai-input-row input {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.84rem;
+    }
+    .ai-send-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.84rem;
+    }
+    .ai-send-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .fb-wrap {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      background: #f8fafc;
+    }
+    .fb-wrap textarea {
+      flex: 1;
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.86rem;
+      resize: none;
+    }
   </style>
 </head>
 <body>
@@ -536,6 +693,38 @@
           <button class="btn" id="retry-wrong-btn" style="background:var(--danger);">🔁 Yanlışlarımı Tekrar Çöz</button>
           <button class="btn secondary" id="back-to-list-btn">🏠 Ana Listeye / Baştan Dön</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- YÜZEN AI ASİSTAN & ÖNERİ/İSTEK BALONCUĞU -->
+  <button type="button" class="ai-fab" id="ai-fab-btn">🤖 AI Asistan</button>
+  <div class="ai-drawer" id="ai-drawer">
+    <div class="ai-drawer-head">
+      <span>🤖 Taha LGS Asistanı</span>
+      <button type="button" class="ai-close-btn" id="ai-close-btn">×</button>
+    </div>
+    <div class="ai-tabs">
+      <button type="button" class="ai-tab active" data-pane="ai-pane-chat">💬 Soru Sor / Konuş</button>
+      <button type="button" class="ai-tab" data-pane="ai-pane-fb">📝 Öneri / İstek</button>
+    </div>
+    <div class="ai-pane active" id="ai-pane-chat">
+      <div class="ai-msgs" id="ai-msgs">
+        <div class="ai-bubble bot">Merhaba Taha! Anlamadığın bir kuralı, kelimeyi veya çözdüğün soruyu bana sorabilirsin. Doğru cevabı söylemeden sana yardımcı olurum. 😊</div>
+      </div>
+      <div class="ai-input-row">
+        <input type="text" id="ai-chat-input" placeholder="Mesajını yaz...">
+        <button type="button" class="ai-send-btn" id="ai-chat-send">Gönder</button>
+      </div>
+    </div>
+    <div class="ai-pane" id="ai-pane-fb">
+      <div class="fb-wrap">
+        <div style="font-size:0.8rem; color:var(--muted); line-height:1.4;">
+          İstediğin ders/konu, hatalı bulduğun bir soru veya önerin varsa yaz. Mesajın <strong>sadece Telegram'dan veliye</strong> iletilir.
+        </div>
+        <textarea id="ai-fb-text" placeholder="Örn: Yarın Matematik'ten biraz daha fazla olasılık sorusu istiyorum..."></textarea>
+        <div id="ai-fb-status" style="font-size:0.8rem; font-weight:600;"></div>
+        <button type="button" class="ai-send-btn" id="ai-fb-send" style="background:var(--success); width:100%;">📩 İsteği Gönder</button>
       </div>
     </div>
   </div>
@@ -1052,6 +1241,33 @@
       }
     }
 
+    // SADECE Telegram'a gönderir (WhatsApp'a GİTMEZ) — AI sohbet logu & öneriler için
+    async function sendTelegramOnly(text) {
+      const chatIds = await getAllTelegramChatIds();
+      let okCount = 0;
+      let lastErr = null;
+      for (const cid of chatIds) {
+        try {
+          const res = await fetch(`https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: cid,
+              text,
+              parse_mode: 'Markdown'
+            })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          okCount++;
+        } catch (err) {
+          lastErr = err;
+          console.warn('TelegramOnly gönderim hatası (' + cid + '):', err);
+        }
+      }
+      if (okCount === 0 && lastErr) throw lastErr;
+      return okCount;
+    }
+
     async function sendRawTelegram(text) {
       // Aynı bildirimi eşzamanlı olarak WhatsApp'a da ilet
       sendWhatsAppNotify(text).catch(() => {});
@@ -1530,6 +1746,227 @@ D) ${opts.D || ''}`;
         filterToggleLabel.textContent = isCollapsed
           ? '▸ Filtreleri Göster (Ders & Durum Seçimi)'
           : '▾ Filtreleri Gizle (Ders & Durum Seçimi)';
+      };
+    }
+
+    // === YÜZEN AI ASİSTAN & ÖNERİ/İSTEK BALONCUĞU ===
+    const aiFabBtn = document.getElementById('ai-fab-btn');
+    const aiDrawer = document.getElementById('ai-drawer');
+    const aiCloseBtn = document.getElementById('ai-close-btn');
+    const aiMsgsEl = document.getElementById('ai-msgs');
+    const aiChatInput = document.getElementById('ai-chat-input');
+    const aiChatSend = document.getElementById('ai-chat-send');
+    const aiFbText = document.getElementById('ai-fb-text');
+    const aiFbSend = document.getElementById('ai-fb-send');
+    const aiFbStatus = document.getElementById('ai-fb-status');
+
+    if (aiFabBtn && aiDrawer) {
+      aiFabBtn.onclick = () => aiDrawer.classList.toggle('open');
+      aiCloseBtn.onclick = () => aiDrawer.classList.remove('open');
+    }
+
+    document.querySelectorAll('.ai-tab').forEach(tab => {
+      tab.onclick = () => {
+        document.querySelectorAll('.ai-tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.ai-pane').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        const target = document.getElementById(tab.dataset.pane);
+        if (target) target.classList.add('active');
+      };
+    });
+
+    function appendAiMsg(text, who) {
+      const div = document.createElement('div');
+      div.className = `ai-bubble ${who}`;
+      div.textContent = text;
+      aiMsgsEl.appendChild(div);
+      aiMsgsEl.scrollTop = aiMsgsEl.scrollHeight;
+      return div;
+    }
+
+    async function callAiChat(userText) {
+      const keys = await getSharedApiKeys();
+      const activeQ = (filteredQuestions && filteredQuestions[currentIndex]) ? filteredQuestions[currentIndex] : null;
+      let qContext = '';
+      if (activeQ && document.getElementById('question-view').style.display !== 'none') {
+        qContext = `\nŞu an ekranda açık olan soru (${activeQ.altDers || activeQ.ders || 'Genel'} - Soru ${currentIndex + 1}): "${String(activeQ.soru || '').slice(0, 350)}"\nÖNEMLİ: Eğer öğrenci bu soruyla ilgili soruyorsa DOĞRU ŞIKKI (A/B/C/D) doğrudan söyleme, sadece konuyu ve çözüm yöntemini öğretici şekilde anlat.`;
+      }
+      const prompt = `Sen 8. sınıf Türkiye LGS öğrencisi Taha'nın sabırlı, motive edici ve anlaşılır anlatan AI öğretmenisin. Kısa, net ve sade Türkçe cevap ver.${qContext}\n\nÖğrencinin mesajı: ${userText}`;
+
+      const chain = [];
+      if (keys.openrouter) {
+        chain.push(async () => {
+          const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${keys.openrouter}`,
+              "HTTP-Referer": window.location.origin,
+              "X-Title": "Taha LGS Paneli"
+            },
+            body: JSON.stringify({
+              model: "openrouter/auto",
+              messages: [{ role: "user", content: prompt }],
+              temperature: 0.5
+            })
+          });
+          if (!res.ok) throw new Error(`OpenRouter ${res.status}`);
+          const d = await res.json();
+          const t = d.choices?.[0]?.message?.content?.trim();
+          if (!t) throw new Error("Boş yanıt");
+          return t;
+        });
+      }
+      if (keys.groq) {
+        chain.push(async () => {
+          for (const model of ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]) {
+            const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${keys.groq}`
+              },
+              body: JSON.stringify({
+                model,
+                messages: [{ role: "user", content: prompt }],
+                temperature: 0.5
+              })
+            });
+            if (res.ok) {
+              const d = await res.json();
+              const t = d.choices?.[0]?.message?.content?.trim();
+              if (t) return t;
+            }
+          }
+          throw new Error("Groq yanıt vermedi");
+        });
+      }
+      if (keys.gemini) {
+        chain.push(async () => {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(keys.gemini)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.5 }
+            })
+          });
+          if (!res.ok) throw new Error(`Gemini ${res.status}`);
+          const d = await res.json();
+          const t = d.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+          if (!t) throw new Error("Boş yanıt");
+          return t;
+        });
+      }
+
+      if (chain.length === 0) {
+        throw new Error("Veli panelinden en az bir API anahtarı kaydedilmelidir.");
+      }
+      for (const fn of chain) {
+        try {
+          return await fn();
+        } catch (err) {
+          console.warn("AI chat sağlayıcı hatası:", err);
+        }
+      }
+      throw new Error("AI sağlayıcıları şu an yoğun, biraz sonra tekrar dene.");
+    }
+
+    async function handleAiChatSend() {
+      const userText = aiChatInput.value.trim();
+      if (!userText) return;
+      aiChatInput.value = '';
+      appendAiMsg(userText, 'user');
+      aiChatSend.disabled = true;
+      const waitEl = appendAiMsg('⏳ Düşünüyorum...', 'bot');
+
+      const activeQ = (filteredQuestions && filteredQuestions[currentIndex]) ? filteredQuestions[currentIndex] : null;
+      const dersCtx = (activeQ && document.getElementById('question-view').style.display !== 'none')
+        ? `${activeQ.altDers || activeQ.ders || 'Genel'} (Soru ${currentIndex + 1})`
+        : 'Genel';
+
+      try {
+        const reply = await callAiChat(userText);
+        waitEl.textContent = reply;
+
+        // Sadece Telegram'a logla (WhatsApp'a GİTMEZ)
+        const cleanUser = userText.replace(/[_*`\[\]]/g, '').slice(0, 300);
+        const cleanReply = reply.replace(/[_*`\[\]]/g, '').slice(0, 500);
+        sendTelegramOnly(
+          `🤖 *Taha AI Baloncuğu (Log)*\n` +
+          `📖 *Ders:* ${dersCtx}\n` +
+          `👦 *Taha:* ${cleanUser}\n` +
+          `🤖 *AI:* ${cleanReply}`
+        ).catch(() => {});
+
+        // Firebase'e geçmiş olarak kaydet
+        fetch(`${DB_URL}/ai_sohbet_log.json`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'chat',
+            date: datePicker.value,
+            ders: dersCtx,
+            user: userText,
+            reply,
+            timestamp: Date.now()
+          })
+        }).catch(() => {});
+      } catch (err) {
+        waitEl.textContent = `⚠️ ${err.message}`;
+      } finally {
+        aiChatSend.disabled = false;
+        aiChatInput.focus();
+      }
+    }
+
+    if (aiChatSend && aiChatInput) {
+      aiChatSend.onclick = handleAiChatSend;
+      aiChatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleAiChatSend();
+      });
+    }
+
+    if (aiFbSend && aiFbText) {
+      aiFbSend.onclick = async () => {
+        const txt = aiFbText.value.trim();
+        if (!txt) {
+          aiFbStatus.style.color = 'var(--danger)';
+          aiFbStatus.textContent = 'Lütfen önce bir mesaj yaz.';
+          return;
+        }
+        aiFbSend.disabled = true;
+        aiFbStatus.style.color = 'var(--muted)';
+        aiFbStatus.textContent = '⏳ Gönderiliyor...';
+
+        const cleanTxt = txt.replace(/[_*`\[\]]/g, '').slice(0, 600);
+        try {
+          // Sadece Telegram'a gönder (WhatsApp'a GİTMEZ)
+          await sendTelegramOnly(
+            `📝 *Taha'dan Yeni İstek / Öneri*\n` +
+            `📅 *Tarih:* ${datePicker.value}\n` +
+            `💬 "${cleanTxt}"`
+          );
+          fetch(`${DB_URL}/ai_sohbet_log.json`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              type: 'suggestion',
+              date: datePicker.value,
+              message: txt,
+              timestamp: Date.now()
+            })
+          }).catch(() => {});
+          aiFbText.value = '';
+          aiFbStatus.style.color = 'var(--success)';
+          aiFbStatus.textContent = '✓ İsteğin Telegram üzerinden veliye iletildi!';
+        } catch (err) {
+          aiFbStatus.style.color = 'var(--danger)';
+          aiFbStatus.textContent = `⚠️ Gönderilemedi: ${err.message}`;
+        } finally {
+          aiFbSend.disabled = false;
+        }
       };
     }
 

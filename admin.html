@@ -444,6 +444,38 @@
       </div>
     </div>
 
+    <!-- SORU YÖNETİMİ & SİLME -->
+    <div class="card" style="border-left:4px solid #64748b;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <h2 style="margin:0;">🗑️ Soru Yönetimi (Tek Tek veya Toplu Silme)</h2>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <input type="date" id="qm-date-filter" style="width:auto; padding:5px 8px; font-size:0.82rem;">
+          <button type="button" id="qm-refresh-btn" class="btn-sm" style="background:#475569;">↻ Soruları Yükle</button>
+          <button type="button" id="qm-del-telafi-btn" class="btn-sm" style="background:#dc2626;">🧹 Telafileri Sil</button>
+        </div>
+      </div>
+      <p style="font-size:0.83rem; color:var(--muted); margin:0 0 10px;">
+        Seçili tarihe ait tüm soruları görüntüleyip yanlışlıkla eklenenleri tek tek silebilir veya <strong>Telafileri Sil</strong> ile yalnızca sonradan eklenen telafi sorularını temizleyebilirsiniz.
+      </p>
+      <div id="qm-msg" class="msg" style="margin-top:0; margin-bottom:8px;"></div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Ders / Alt Ders</th>
+              <th>Soru Özeti</th>
+              <th>Cevap</th>
+              <th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="qm-body">
+            <tr><td colspan="5" style="color:var(--muted);">Yükleniyor...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     </div><!-- /tab-analiz -->
     <div id="tab-ayar-json" class="tab-pane">
     <!-- 4. MANUEL JSON YÜKLEME (YEDEK) -->
@@ -722,6 +754,13 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
       if (!dateStr) {
         msgEl.style.color = 'var(--danger)';
         msgEl.textContent = 'Lütfen bir tarih seçin.';
+        return;
+      }
+
+      const dersLabelForConfirm = ders === 'LGS_DENEME'
+        ? 'LGS Genel Deneme (90 Soru)'
+        : (ders === 'TUM_DERSLER_5' ? "Tüm Dersler 5'er Soru (35 Soru)" : `${ders} (${document.getElementById('ai-count').value} Soru)`);
+      if (!confirm(`${dateStr} tarihine "${dersLabelForConfirm}" üretilip eklensin mi?`)) {
         return;
       }
 
@@ -1158,6 +1197,9 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
     }
 
     async function generateTestForErrorTopic(topicLabel) {
+      if (!confirm(`"${topicLabel}" konusu için 5 yeni telafi sorusu üretilip bugünün testine eklensin mi?`)) {
+        return;
+      }
       const msgEl = document.getElementById('err-action-msg');
       const keys = {
         openrouter: localStorage.getItem(OR_KEY_STORAGE) || document.getElementById('or-key-input').value.trim(),
@@ -1543,6 +1585,115 @@ ${truncated}`;
         updateTelafiBtnText();
       }
     };
+
+    // === SORU YÖNETİMİ (GÖRÜNTÜLEME & SİLME) ===
+    const qmDateEl = document.getElementById('qm-date-filter');
+    qmDateEl.value = document.getElementById('ai-date').value || new Date().toISOString().split('T')[0];
+
+    async function loadQuestionManager() {
+      const tbody = document.getElementById('qm-body');
+      const msgEl = document.getElementById('qm-msg');
+      const dt = qmDateEl.value;
+      if (!dt) return;
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Sorular yükleniyor...</td></tr>';
+      msgEl.textContent = '';
+
+      try {
+        const res = await fetch(`${DB_URL}/gunluk_testler/${dt}.json`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const dayData = await res.json();
+        const sorular = (dayData && Array.isArray(dayData.sorular)) ? dayData.sorular : [];
+
+        if (sorular.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Bu tarih için kayıtlı soru bulunamadı.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = sorular.map((q, idx) => {
+          const isTelafi = String(q.id || '').includes('_hata_telafi_') || String(q.id || '').includes('_telafi_');
+          const dLbl = q.altDers && q.altDers !== q.ders ? `${q.ders} (${q.altDers})` : (q.ders || 'Genel');
+          const safeQ = String(q.soru || '').replace(/</g, '&lt;').slice(0, 95);
+          const tag = isTelafi ? ' <span style="background:#fee2e2;color:#991b1b;font-size:0.7rem;padding:1px 5px;border-radius:4px;font-weight:700;">Telafi</span>' : '';
+          return `<tr>
+            <td><strong>${idx + 1}</strong></td>
+            <td style="font-size:0.82rem;">${dLbl}${tag}</td>
+            <td style="font-size:0.8rem; color:var(--muted); max-width:260px;">${safeQ}...</td>
+            <td><span class="badge-ok">${q.dogruCevap || '?'}</span></td>
+            <td><button type="button" class="btn-sm qm-del-btn" data-idx="${idx}" style="background:#dc2626; padding:4px 8px; font-size:0.76rem;">🗑️ Sil</button></td>
+          </tr>`;
+        }).join('');
+
+        tbody.querySelectorAll('.qm-del-btn').forEach(btn => {
+          btn.onclick = async () => {
+            const i = Number(btn.dataset.idx);
+            const target = sorular[i];
+            if (!confirm(`${i + 1}. soruyu (${target.ders || 'Genel'}) kalıcı olarak silmek istediğinize emin misiniz?`)) return;
+            try {
+              const updated = sorular.filter((_, idx) => idx !== i);
+              const putRes = await fetch(`${DB_URL}/gunluk_testler/${dt}.json`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  baslik: (dayData && dayData.baslik) || `${dt} - Günlük LGS Test Programı`,
+                  sorular: updated
+                })
+              });
+              if (!putRes.ok) throw new Error(`HTTP ${putRes.status}`);
+              msgEl.style.color = 'var(--success)';
+              msgEl.textContent = `✓ Soru silindi. (${dt} kalan: ${updated.length} soru)`;
+              loadQuestionManager();
+            } catch (err) {
+              msgEl.style.color = 'var(--danger)';
+              msgEl.textContent = `Silme hatası: ${err.message}`;
+            }
+          };
+        });
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="5" class="badge-err">Hata: ${err.message}</td></tr>`;
+      }
+    }
+
+    document.getElementById('qm-refresh-btn').onclick = loadQuestionManager;
+    qmDateEl.onchange = loadQuestionManager;
+
+    document.getElementById('qm-del-telafi-btn').onclick = async () => {
+      const dt = qmDateEl.value;
+      const msgEl = document.getElementById('qm-msg');
+      if (!dt) return;
+      try {
+        const res = await fetch(`${DB_URL}/gunluk_testler/${dt}.json`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const dayData = await res.json();
+        const sorular = (dayData && Array.isArray(dayData.sorular)) ? dayData.sorular : [];
+        const remaining = sorular.filter(q => !String(q.id || '').includes('_hata_telafi_') && !String(q.id || '').includes('_telafi_'));
+        const removedCount = sorular.length - remaining.length;
+
+        if (removedCount === 0) {
+          msgEl.style.color = 'var(--muted)';
+          msgEl.textContent = 'Bu tarihte silinecek telafi sorusu bulunamadı.';
+          return;
+        }
+        if (!confirm(`${dt} tarihindeki ${removedCount} adet telafi sorusu toplu olarak silinsin mi?`)) return;
+
+        const putRes = await fetch(`${DB_URL}/gunluk_testler/${dt}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            baslik: (dayData && dayData.baslik) || `${dt} - Günlük LGS Test Programı`,
+            sorular: remaining
+          })
+        });
+        if (!putRes.ok) throw new Error(`HTTP ${putRes.status}`);
+        msgEl.style.color = 'var(--success)';
+        msgEl.textContent = `✓ ${removedCount} telafi sorusu temizlendi. (${dt} kalan: ${remaining.length} soru)`;
+        loadQuestionManager();
+      } catch (err) {
+        msgEl.style.color = 'var(--danger)';
+        msgEl.textContent = `Hata: ${err.message}`;
+      }
+    };
+
+    loadQuestionManager();
   </script>
 </body>
 </html>

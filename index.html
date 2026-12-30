@@ -839,7 +839,21 @@
           };
         });
       }
-      document.getElementById('q-text').textContent = q.soru || "";
+      // Maddeli (I., II., III., IV., I. metin:, II. metin:) ve çoklu paragraf soruları ayrı satırlarda/paragraflarda ferah göster
+      const rawQ = String(q.soru || "");
+      let formattedQ = rawQ
+        .replace(/</g, '&lt;')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        // "II. metin:", "III. metin:" gibi ifadelerden önce boş satır bırak
+        .replace(/\s+(?=(?:II|III|IV|V|2|3|4)\.\s*[Mm]etin\s*:)/g, '\n\n')
+        // Roma rakamlı maddelerden önce (I. hariç cümle başı değilse) satır başı yap
+        .replace(/([.:;!?\)])\s+(?=(?:I{1,3}|IV|V)\.\s+)/g, '$1\n\n')
+        // "Bu iki parçada...", "Bu bilgilere göre...", "Buna göre...", "Yukarıdaki..." soru köklerini ayrı paragrafa al
+        .replace(/([.!?])\s+(?=(?:Bu iki|Buna göre|Yukarıdaki|Verilen bilgilere göre|Bu parçaya göre|Aşağıdakilerden hangisi))/g, '$1\n\n')
+        // Madde başlarını kalınlaştır (I. metin:, II. metin:, I., II., III., IV.)
+        .replace(/(^|\n)((?:I{1,3}|IV|V)\.\s*(?:[Mm]etin\s*:)?)/g, '$1<strong>$2</strong>')
+        .replace(/\n/g, '<br>');
+      document.getElementById('q-text').innerHTML = formattedQ;
 
       const imgEl = document.getElementById('q-img');
       if (q.gorsel) {
@@ -881,10 +895,15 @@
       }
 
       if (prevSol) {
+        const formattedExplain = String(q.aciklama || '')
+          .replace(/</g, '&lt;')
+          .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+          .replace(/\n/g, '<br>');
         explainBox.style.display = 'block';
+        explainBox.style.lineHeight = '1.65';
         explainBox.innerHTML = prevSol.isCorrect
-          ? `<strong style="color:var(--success);">✓ Doğru!</strong> ${q.aciklama || ''}`
-          : `<strong style="color:var(--danger);">✗ Yanlış.</strong> Doğru cevap: <strong>${q.dogruCevap}</strong>. ${q.aciklama || ''}`;
+          ? `<strong style="color:var(--success); display:block; margin-bottom:6px;">✓ Doğru! Harika gidiyorsun.</strong>${formattedExplain}`
+          : `<strong style="color:var(--danger); display:block; margin-bottom:6px;">✗ Yanlış. Doğru cevap: ${q.dogruCevap}</strong>${formattedExplain}`;
       } else {
         explainBox.style.display = 'none';
       }

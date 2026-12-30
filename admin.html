@@ -356,7 +356,32 @@
           <label for="ai-konu">Konu / Odak (İsteğe Bağlı)</label>
           <input type="text" id="ai-konu" placeholder="Örn: 1. Dönem Genel, Üslü İfadeler...">
         </div>
+        <div>
+          <label for="ai-scope">Müfredat / Dönem Sınırı</label>
+          <select id="ai-scope">
+            <option value="AUTO" selected>📅 Tarihe Göre Otomatik (MEB Takvimi)</option>
+            <option value="1_DONEM">📘 Sadece 1. Dönem Konuları</option>
+            <option value="TUM_YIL">📚 Tüm LGS Müfredatı (1. ve 2. Dönem)</option>
+          </select>
+        </div>
+        <div>
+          <label for="ai-week-offset">Okul Hızı Ayarı (+/- Hafta)</label>
+          <select id="ai-week-offset">
+            <option value="-4">-4 Hafta (Çok Geride)</option>
+            <option value="-2">-2 Hafta (Biraz Geride)</option>
+            <option value="-1">-1 Hafta</option>
+            <option value="0" selected>0 (Normal MEB Takvimi)</option>
+            <option value="1">+1 Hafta</option>
+            <option value="2">+2 Hafta (Biraz İleride)</option>
+            <option value="4">+4 Hafta (Çok İleride)</option>
+          </select>
+        </div>
+        <div>
+          <label for="ai-exclude">Ek Hariç Tutulacak Konular (İsteğe Bağlı)</label>
+          <input type="text" id="ai-exclude" placeholder="Örn: Fiilde çatı, Eşitsizlikler...">
+        </div>
       </div>
+      <div id="curriculum-preview" style="font-size:0.8rem; background:#f0fdfa; border:1px solid #99f6e4; color:#115e59; border-radius:8px; padding:8px 10px; margin-bottom:10px; line-height:1.45;"></div>
 
       <button id="ai-generate-btn" class="ai-btn">🚀 Otomatik Havuz ile Üret ve Firebase'e Ekle</button>
       <div class="msg" id="ai-msg"></div>
@@ -595,14 +620,139 @@
     };
     dersSelect.onchange();
 
+    // === TARİHE GÖRE OTOMATİK 8. SINIF LGS MÜFREDAT TAKVİMİ ===
+    // Her konu için tahmini başlangıç tarihi (2026-2027 MEB Eğitim Öğretim Yılı)
+    const LGS_CURRICULUM = [
+      // Türkçe
+      { ders: "Türkçe", konu: "Fiilimsiler", start: "2026-09-14" },
+      { ders: "Türkçe", konu: "Sözcükte ve Cümlede Anlam / Paragraf", start: "2026-09-28" },
+      { ders: "Türkçe", konu: "Cümlenin Ögeleri", start: "2026-11-02" },
+      { ders: "Türkçe", konu: "Yazım Kuralları ve Noktalama İşaretleri", start: "2026-11-23" },
+      { ders: "Türkçe", konu: "Fiilde Çatı", start: "2027-02-08" },
+      { ders: "Türkçe", konu: "Cümle Türleri", start: "2027-03-01" },
+      // Matematik
+      { ders: "Matematik", konu: "Çarpanlar ve Katlar", start: "2026-09-14" },
+      { ders: "Matematik", konu: "Üslü İfadeler", start: "2026-09-28" },
+      { ders: "Matematik", konu: "Kareköklü İfadeler", start: "2026-10-19" },
+      { ders: "Matematik", konu: "Veri Analizi", start: "2026-11-23" },
+      { ders: "Matematik", konu: "Basit Olayların Olma Olasılığı", start: "2026-12-07" },
+      { ders: "Matematik", konu: "Cebirsel İfadeler ve Özdeşlikler", start: "2027-01-04" },
+      { ders: "Matematik", konu: "Doğrusal Denklemler", start: "2027-02-08" },
+      { ders: "Matematik", konu: "Eşitsizlikler", start: "2027-03-08" },
+      { ders: "Matematik", konu: "Üçgenler", start: "2027-03-22" },
+      { ders: "Matematik", konu: "Eşlik ve Benzerlik", start: "2027-04-12" },
+      { ders: "Matematik", konu: "Dönüşüm Geometrisi ve Geometrik Cisimler", start: "2027-05-03" },
+      // Fen Bilimleri
+      { ders: "Fen Bilimleri", konu: "Mevsimler ve İklim", start: "2026-09-14" },
+      { ders: "Fen Bilimleri", konu: "DNA ve Genetik Kod", start: "2026-09-28" },
+      { ders: "Fen Bilimleri", konu: "Basınç", start: "2026-11-02" },
+      { ders: "Fen Bilimleri", konu: "Madde ve Endüstri (Periyodik Sistem / Fiziksel-Kimyasal Değişimler)", start: "2026-11-23" },
+      { ders: "Fen Bilimleri", konu: "Kimyasal Tepkimeler ve Asitler-Bazlar", start: "2027-01-04" },
+      { ders: "Fen Bilimleri", konu: "Basit Makineler", start: "2027-02-15" },
+      { ders: "Fen Bilimleri", konu: "Enerji Dönüşümleri ve Çevre Bilimi", start: "2027-03-15" },
+      { ders: "Fen Bilimleri", konu: "Elektrik Yükleri ve Elektrik Enerjisi", start: "2027-04-20" },
+      // İnkılap Tarihi
+      { ders: "İnkılap Tarihi", konu: "Bir Kahraman Doğuyor", start: "2026-09-14" },
+      { ders: "İnkılap Tarihi", konu: "Millî Uyanış: Bağımsızlık Yolunda Atılan Adımlar", start: "2026-10-12" },
+      { ders: "İnkılap Tarihi", konu: "Millî Bir Destan: Ya İstiklal Ya Ölüm!", start: "2026-11-23" },
+      { ders: "İnkılap Tarihi", konu: "Atatürkçülük ve Çağdaşlaşan Türkiye", start: "2027-02-08" },
+      { ders: "İnkılap Tarihi", konu: "Demokratikleşme Çabaları ve Dış Politika", start: "2027-04-05" },
+      // Din Kültürü
+      { ders: "Din Kültürü", konu: "Kader İnancı", start: "2026-09-14" },
+      { ders: "Din Kültürü", konu: "Zekât ve Sadaka", start: "2026-11-02" },
+      { ders: "Din Kültürü", konu: "Din ve Hayat", start: "2027-02-08" },
+      { ders: "Din Kültürü", konu: "Hz. Muhammed'in Örnekliği ve Kur'an-ı Kerim", start: "2027-03-22" },
+      // İngilizce
+      { ders: "İngilizce", konu: "1. Ünite Friendship & 2. Ünite Teen Life", start: "2026-09-14" },
+      { ders: "İngilizce", konu: "3. Ünite In the Kitchen & 4. Ünite On the Phone", start: "2026-11-02" },
+      { ders: "İngilizce", konu: "5. Ünite The Internet", start: "2027-02-08" },
+      { ders: "İngilizce", konu: "6. Ünite Adventures & 7. Ünite Tourism", start: "2027-03-08" },
+      { ders: "İngilizce", konu: "8-10. Üniteler (Chores, Science, Natural Forces)", start: "2027-04-12" }
+    ];
+
+    function getCurriculumStatus(dateStr, weekOffset) {
+      const base = dateStr ? new Date(dateStr + "T12:00:00") : new Date();
+      const effectiveDate = new Date(base.getTime() + (weekOffset || 0) * 7 * 86400000);
+      const effStr = effectiveDate.toISOString().split("T")[0];
+      const covered = [];
+      const notCovered = [];
+      LGS_CURRICULUM.forEach(item => {
+        if (item.start <= effStr) covered.push(item);
+        else notCovered.push(item);
+      });
+      return { effStr, covered, notCovered };
+    }
+
+    function updateCurriculumPreview() {
+      const box = document.getElementById('curriculum-preview');
+      if (!box) return;
+      const scope = document.getElementById('ai-scope')?.value || 'AUTO';
+      const offset = Number(document.getElementById('ai-week-offset')?.value || 0);
+      const dateStr = document.getElementById('ai-date')?.value || new Date().toISOString().split('T')[0];
+
+      if (scope === 'TUM_YIL') {
+        box.innerHTML = '📚 <strong>Tüm LGS Müfredatı</strong> aktif. 1. ve 2. dönem tüm konulardan soru üretilebilir.';
+        return;
+      }
+      if (scope === '1_DONEM') {
+        box.innerHTML = '📘 <strong>Sadece 1. Dönem</strong> aktif. 2. dönem konuları (Cümle Türleri, Fiilde Çatı, Eşitsizlikler, Basit Makineler vb.) sorulmaz.';
+        return;
+      }
+      const { effStr, covered, notCovered } = getCurriculumStatus(dateStr, offset);
+      const offLabel = offset === 0 ? 'Normal' : (offset > 0 ? `+${offset} hafta` : `${offset} hafta`);
+      box.innerHTML = `📅 <strong>Otomatik Müfredat (${effStr} • ${offLabel}):</strong> <strong>${covered.length}</strong> konu dahil, <strong>${notCovered.length}</strong> henüz işlenmemiş konu hariç tutuldu.`;
+    }
+
+    ['ai-date', 'ai-scope', 'ai-week-offset'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', updateCurriculumPreview);
+    });
+    updateCurriculumPreview();
+
     function buildPrompt(dersAdi, count, konu) {
-      return `Sen 8. sınıf Türkiye LGS (Liselere Geçiş Sistemi) soru yazarısın.
-Soruları özellikle **Sinan Kuzucu / Özdebir tarzında**, gerçek LGS'nin bir tık üstünde **orta-zor ve zor seviye, çok adımlı yeni nesil** olarak kurgula:
-- Sadece doğrudan bilgi sorma; okuduğunu anlama, mantık-muhakeme, günlük yaşam kurgusu ve birden fazla kazanımı tek soruda birleştirme becerisini ölç.
-- Çeldirici şıklar güçlü ve birbirine yakın olsun (dikkat hatası yapan öğrenciyi düşürebilecek gerçekçi çeldiriciler).
-- Açıklama kısmında çözüm mantığını ve adım adım nasıl düşünüleceğini net özetle.
+      const scopeEl = document.getElementById('ai-scope');
+      const excludeEl = document.getElementById('ai-exclude');
+      const isDonem1 = !scopeEl || scopeEl.value === '1_DONEM';
+      const excluded = excludeEl ? excludeEl.value.trim() : '';
+
+      const scopeVal = scopeEl ? scopeEl.value : 'AUTO';
+      const weekOffset = Number(document.getElementById('ai-week-offset')?.value || 0);
+      const dateStr = document.getElementById('ai-date')?.value || new Date().toISOString().split('T')[0];
+
+      let scopeRule = '';
+      if (scopeVal === 'AUTO') {
+        const { notCovered } = getCurriculumStatus(dateStr, weekOffset);
+        const blockedList = notCovered.map(x => `${x.ders}: ${x.konu}`).join('; ');
+        scopeRule = blockedList
+          ? `OTOMATİK MÜFREDAT SINIRI (Tarih: ${dateStr}, Hız: ${weekOffset >= 0 ? '+' + weekOffset : weekOffset} hafta): Aşağıdaki henüz işlenmemiş konulardan NE SORUDA NE DE ŞIKLARDA KESİNLİKLE soru sorma:\n${blockedList}`
+          : `Müfredat: Tüm 8. sınıf LGS konularına uygundur.`;
+      } else if (scopeVal === '1_DONEM') {
+        scopeRule = `ÖNEMLİ MÜFREDAT SINIRI: Öğrenci şu an sadece 8. sınıf 1. DÖNEM konularını görmektedir. 2. dönem konularından (örneğin Türkçe'de Cümle Türleri / Fiilde Çatı, Matematik'te Eşitsizlikler / Üçgenler / Geometrik Cisimler, Fen'de Basit Makineler / Enerji Dönüşümleri / Elektrik Yükleri gibi) KESİNLİKLE soru sorma ve şıklarda bu kavramları kullanma.`;
+      } else {
+        scopeRule = `Müfredat: 8. sınıf LGS 1. ve 2. dönem tüm konularına uygundur.`;
+      }
+      if (excluded) {
+        scopeRule += `\nKESİNLİKLE HARİÇ TUTULACAK (HENÜZ İŞLENMEMİŞ) KONULAR: ${excluded}. Bu konulardan ne soruda ne de şıklarda bahsetme.`;
+      }
+
+      return `Sen 8. sınıf Türkiye LGS (Liselere Geçiş Sistemi) alanında uzman, sabırlı ve anlaşılır anlatan bir öğretmensin.
+Soruları **Sinan Kuzucu / Özdebir tarzında**, gerçek LGS'nin bir tık üstünde **orta-zor seviye, yeni nesil** olarak kurgula:
+- Sadece doğrudan bilgi sorma; okuduğunu anlama, mantık-muhakeme ve günlük yaşam kurgusu kullan.
+- Çeldirici şıklar güçlü ve gerçekçi olsun.
+- Maddeli veya birden fazla metin içeren sorularda (I. metin / II. metin, I. / II. / III., 1. / 2. / 3.) her maddeyi ve soru kökü cümlesini ("Bu iki parçada...", "Buna göre..." vb.) MUTLAKA ayrı paragrafta yaz (aralarında \n\n kullan).
+- ${scopeRule}
+
+AÇIKLAMA ("aciklama") ALANI ÇOK ÖNEMLİDİR — ÖĞRENCİ YANLIŞ YAPTIĞINDA KONUYU ÖĞRENMELİDİR:
+Kuru ve tek paragraf özet YAZMA. Türkçe'de veya diğer derslerde mutlaka şu yapıyı kullan (satır sonları için \n kullan):
+✅ Doğru Cevap Neden [Harf]?: Hangi kurala/eke/soruya ("Kim?", "Neyi?", "Nereden?" vb.) göre bulunduğunu tane tane, 8. sınıf öğrencisinin rahatça anlayacağı dille anlat.
+❌ Diğer Şıklar Neden Yanlış?:
+• [Şık 1]): Neden yanlış olduğunu somut olarak açıkla (sadece "yanlış sınıflandırılmış" deme, doğrusunun ne olduğunu söyle).
+• [Şık 2]): ...
+• [Şık 3]): ...
+💡 Kural Hatırlatması: Tek cümlelik akılda kalıcı pratik ipucu.
+
 Ders: ${dersAdi}
-${konu ? `Konu/Odak: ${konu}` : 'Konu: 8. sınıf LGS müfredatına uygun karma sorular.'}
+${konu ? `Konu/Odak: ${konu}` : 'Konu: Yukarıdaki müfredat sınırına uygun karma sorular.'}
 Soru sayısı: Tam olarak ${count} adet özgün, yeni nesil çoktan seçmeli (A, B, C, D) soru üret.
 Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir açıklama veya markdown yazma:
 {
@@ -612,7 +762,7 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
       "soru": "Soru metni...",
       "secenekler": { "A": "...", "B": "...", "C": "...", "D": "..." },
       "dogruCevap": "A",
-      "aciklama": "Adım adım kısa çözüm açıklaması."
+      "aciklama": "✅ Doğru Cevap Neden A?: ...\n\n❌ Diğer Şıklar Neden Yanlış?:\n• B) ...\n• C) ...\n• D) ...\n\n💡 Kural Hatırlatması: ..."
     }
   ]
 }`;

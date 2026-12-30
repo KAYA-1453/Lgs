@@ -839,19 +839,22 @@
           };
         });
       }
-      // Maddeli (I., II., III., IV., I. metin:, II. metin:) ve çoklu paragraf soruları ayrı satırlarda/paragraflarda ferah göster
+      // Tüm dersler ve kategoriler için: metin, maddeler ve soru kökünü ayrı paragraflarda göster
       const rawQ = String(q.soru || "");
       let formattedQ = rawQ
         .replace(/</g, '&lt;')
         .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        // "II. metin:", "III. metin:" gibi ifadelerden önce boş satır bırak
+        // "II. metin:", "III. metin:" gibi çoklu metinlerden önce boş satır bırak
         .replace(/\s+(?=(?:II|III|IV|V|2|3|4)\.\s*[Mm]etin\s*:)/g, '\n\n')
-        // Roma rakamlı maddelerden önce (I. hariç cümle başı değilse) satır başı yap
-        .replace(/([.:;!?\)])\s+(?=(?:I{1,3}|IV|V)\.\s+)/g, '$1\n\n')
-        // "Bu iki parçada...", "Bu bilgilere göre...", "Buna göre...", "Yukarıdaki..." soru köklerini ayrı paragrafa al
-        .replace(/([.!?])\s+(?=(?:Bu iki|Buna göre|Yukarıdaki|Verilen bilgilere göre|Bu parçaya göre|Aşağıdakilerden hangisi))/g, '$1\n\n')
+        // Roma rakamlı veya numaralı maddelerden önce (I., II., III., IV., 1., 2., 3.) satır başı yap
+        .replace(/([.:;!?\)])\s+(?=(?:I{1,3}|IV|V|[1-5])\.\s+(?!\d))/g, '$1\n\n')
+        // Yaygın soru kökü başlangıçlarını ayrı paragrafa al (tüm dersler)
+        .replace(/([.!?])\s+(?=(?:Bu parçanın|Bu parçadan|Bu parçaya|Bu metinden|Bu metne|Bu iki|Buna göre|Yukarıdaki|Yukarıda|Verilen bilgilere|Verilenlere|Bu bilgilere|Bu bilgiye|Bu durumda|Bu deney|Bu olay|Bununla ilgili|Aşağıdakilerden|Aşağıdaki|Buna dayanarak|Bu söz|Bu cümlede|Bu cümleden|Parçaya göre|Metne göre))/gi, '$1\n\n')
+        // Genel kural: Eğer metin içinde birden fazla cümle varsa ve son cümle soru işareti (?) ile bitiyorsa, son soru cümlesini ayrı paragrafa al
+        .replace(/([.!])\s+([^.!?\n]*\?)\s*$/g, '$1\n\n<strong>$2</strong>')
         // Madde başlarını kalınlaştır (I. metin:, II. metin:, I., II., III., IV.)
         .replace(/(^|\n)((?:I{1,3}|IV|V)\.\s*(?:[Mm]etin\s*:)?)/g, '$1<strong>$2</strong>')
+        .replace(/\n{3,}/g, '\n\n')
         .replace(/\n/g, '<br>');
       document.getElementById('q-text').innerHTML = formattedQ;
 
@@ -898,6 +901,16 @@
         const formattedExplain = String(q.aciklama || '')
           .replace(/</g, '&lt;')
           .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+          // "1. Adım:", "2. Adım:", "3. Adım:" ifadelerini (ve benzeri "Adım 1:") her biri ayrı paragraf olacak şekilde böl
+          .replace(/\s*(?=(?:\d+\.\s*[Aa]dım\s*:|[Aa]dım\s*\d+\s*:))/g, '\n\n')
+          // Emojili başlıklar ve madde imlerini ayrı satıra al
+          .replace(/\s*(?=(?:✅|❌|💡|•\s*[A-D]\)))/g, '\n')
+          // "Bu nedenle..." gibi sonuç cümlelerini ayrı paragrafa al
+          .replace(/([.!?])\s+(?=(?:Bu nedenle|Sonuç olarak|Kısacası|Dolayısıyla))/g, '$1\n\n')
+          // Adım başlıklarını kalınlaştır
+          .replace(/(^|\n)((?:\d+\.\s*[Aa]dım\s*:|[Aa]dım\s*\d+\s*:))/g, '$1<strong>$2</strong>')
+          .replace(/^\n+/, '')
+          .replace(/\n{3,}/g, '\n\n')
           .replace(/\n/g, '<br>');
         explainBox.style.display = 'block';
         explainBox.style.lineHeight = '1.65';

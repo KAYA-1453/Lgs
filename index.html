@@ -1036,20 +1036,59 @@
           };
         });
       }
-      // Tüm dersler ve kategoriler için: metin, maddeler ve soru kökünü ayrı paragraflarda göster
-      const rawQ = String(q.soru || "");
-      let formattedQ = rawQ
+      // 1) Önce metindeki <br> / <br/> / <br /> etiketlerini gerçek satır sonuna (\n) çevir,
+      //    ardından güvenlik için kalan HTML etiketlerini kaçışla (escape)
+      const rawQ = String(q.soru || "")
+        .replace(/<\s*br\s*\/?\s*>/gi, '\n')
+        .replace(/&lt;\s*br\s*\/?\s*&gt;/gi, '\n')
         .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+      // 2) Ardışık "|" içeren satırları (ör. Ay | Kitap | Kırtasiye...) gerçek HTML tabloya dönüştür
+      const lines = rawQ.split('\n');
+      const out = [];
+      let i = 0;
+      while (i < lines.length) {
+        if (lines[i].includes('|') && (i + 1 < lines.length && lines[i + 1].includes('|'))) {
+          const tableRows = [];
+          while (i < lines.length && lines[i].includes('|')) {
+            const cells = lines[i].split('|').map(c => c.trim()).filter((c, idx, arr) => {
+              if ((idx === 0 || idx === arr.length - 1) && c === '') return false;
+              return true;
+            });
+            const isSep = cells.every(c => /^:?-{2,}:?$/.test(c));
+            if (!isSep && cells.length > 0) tableRows.push(cells);
+            i++;
+          }
+          if (tableRows.length > 0) {
+            let tbl = '<div style="overflow-x:auto; margin:10px 0;"><table style="width:100%; border-collapse:collapse; font-size:0.9rem; background:#fff;">';
+            tableRows.forEach((row, rIdx) => {
+              tbl += '<tr>';
+              row.forEach(cell => {
+                if (rIdx === 0) {
+                  tbl += `<th style="border:1px solid #cbd5e1; padding:7px 9px; background:#eff6ff; color:#1e3a8a; text-align:left; font-weight:700;">${cell}</th>`;
+                } else {
+                  tbl += `<td style="border:1px solid #cbd5e1; padding:7px 9px; text-align:left;">${cell}</td>`;
+                }
+              });
+              tbl += '</tr>';
+            });
+            tbl += '</table></div>';
+            out.push(tbl);
+            continue;
+          }
+        }
+        out.push(lines[i]);
+        i++;
+      }
+
+      // 3) Kalan metin için paragraf ve kalınlık biçimlendirmelerini uygula
+      let formattedQ = out.join('\n')
         .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        // "II. metin:", "III. metin:" gibi çoklu metinlerden önce boş satır bırak
         .replace(/\s+(?=(?:II|III|IV|V|2|3|4)\.\s*[Mm]etin\s*:)/g, '\n\n')
-        // Roma rakamlı veya numaralı maddelerden önce (I., II., III., IV., 1., 2., 3.) satır başı yap
         .replace(/([.:;!?\)])\s+(?=(?:I{1,3}|IV|V|[1-5])\.\s+(?!\d))/g, '$1\n\n')
-        // Yaygın soru kökü başlangıçlarını ayrı paragrafa al (tüm dersler)
-        .replace(/([.!?])\s+(?=(?:Bu parçanın|Bu parçadan|Bu parçaya|Bu metinden|Bu metne|Bu iki|Buna göre|Yukarıdaki|Yukarıda|Verilen bilgilere|Verilenlere|Bu bilgilere|Bu bilgiye|Bu durumda|Bu deney|Bu olay|Bununla ilgili|Aşağıdakilerden|Aşağıdaki|Buna dayanarak|Bu söz|Bu cümlede|Bu cümleden|Parçaya göre|Metne göre))/gi, '$1\n\n')
-        // Genel kural: Eğer metin içinde birden fazla cümle varsa ve son cümle soru işareti (?) ile bitiyorsa, son soru cümlesini ayrı paragrafa al
+        .replace(/([.!?])\s+(?=(?:Soru:|Bu parçanın|Bu parçadan|Bu parçaya|Bu metinden|Bu metne|Bu iki|Buna göre|Yukarıdaki|Yukarıda|Verilen bilgilere|Verilenlere|Bu bilgilere|Bu bilgiye|Bu durumda|Bu deney|Bu olay|Bununla ilgili|Aşağıdakilerden|Aşağıdaki|Buna dayanarak|Bu söz|Bu cümlede|Bu cümleden|Parçaya göre|Metne göre))/gi, '$1\n\n')
         .replace(/([.!])\s+([^.!?\n]*\?)\s*$/g, '$1\n\n<strong>$2</strong>')
-        // Madde başlarını kalınlaştır (I. metin:, II. metin:, I., II., III., IV.)
         .replace(/(^|\n)((?:I{1,3}|IV|V)\.\s*(?:[Mm]etin\s*:)?)/g, '$1<strong>$2</strong>')
         .replace(/\n{3,}/g, '\n\n')
         .replace(/\n/g, '<br>');

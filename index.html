@@ -761,7 +761,58 @@
         .replace(/\\degree|\^\\circ/g, '°')
         // Parantezli veya sayılı/harfli üs: 2^5, 2^-3, 2^(x+1), a^2
         .replace(/\^\(([^)]+)\)/g, '<sup>$1</sup>')
-        .replace(/\^(-?\d+|[a-zA-Z])/g, '<sup>$1</sup>');
+        .replace(/\^(-?\d+|[a-zA-Z])/g, '<sup>$1</sup>')
+        // Tekli LaTeX $...$ sarmalayıcılarını temizle ($P_1$ -> P_1, $F_2$ -> F_2)
+        .replace(/\$([^$]+)\$/g, '$1')
+        // Alt simge: P_1, F_2, x_{1} -> P<sub>1</sub>
+        .replace(/_\{([^}]+)\}/g, '<sub>$1</sub>')
+        .replace(/([a-zA-Z])_(\d+|[a-zA-Z])/g, '$1<sub>$2</sub>');
+    }
+
+    // "Roman %40, Bilim Kurgu %25, ..." gibi metin içi pasta/daire grafiği verilerini otomatik SVG pasta grafiğe çevirir
+    function buildAutoPieChartSvg(text) {
+      if (!/(pasta|daire)\s+grafiğ/i.test(text)) return '';
+      const regex = /([A-ZÇĞİÖŞÜa-zçğıöşü][A-ZÇĞİÖŞÜa-zçğıöşü\s]{1,22})\s*%\s*(\d+(?:[.,]\d+)?)/g;
+      const items = [];
+      let m;
+      while ((m = regex.exec(text)) !== null) {
+        const label = m[1].trim().replace(/^(?:ve|ile|dağılımını|göstermektedir)\s+/i, '').replace(/[.:,;]+$/, '').trim();
+        const val = parseFloat(m[2].replace(',', '.'));
+        if (label && !isNaN(val) && val > 0 && label.length <= 20) {
+          items.push({ label, val });
+        }
+      }
+      if (items.length < 2 || items.length > 8) return '';
+      const total = items.reduce((s, x) => s + x.val, 0);
+      if (total <= 0) return '';
+
+      const colors = ['#2563eb', '#7c3aed', '#0d9488', '#ea580c', '#16a34a', '#db2777', '#0284c7', '#d97706'];
+      const cx = 85, cy = 85, r = 70;
+      let startAngle = -Math.PI / 2;
+      let paths = '';
+      let legend = '';
+
+      items.forEach((it, idx) => {
+        const sliceAngle = (it.val / total) * Math.PI * 2;
+        const endAngle = startAngle + sliceAngle;
+        const x1 = cx + r * Math.cos(startAngle);
+        const y1 = cy + r * Math.sin(startAngle);
+        const x2 = cx + r * Math.cos(endAngle);
+        const y2 = cy + r * Math.sin(endAngle);
+        const largeArc = sliceAngle > Math.PI ? 1 : 0;
+        const color = colors[idx % colors.length];
+        paths += `<path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${color}" stroke="#ffffff" stroke-width="2" />`;
+        legend += `<div style="display:flex; align-items:center; gap:6px; font-size:0.82rem; color:#0f172a;">
+          <span style="width:12px; height:12px; border-radius:3px; background:${color}; display:inline-block; flex-shrink:0;"></span>
+          <span><strong>${it.label}</strong>: %${it.val}</span>
+        </div>`;
+        startAngle = endAngle;
+      });
+
+      return `<div style="margin:12px 0; padding:12px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; display:flex; align-items:center; justify-content:center; gap:18px; flex-wrap:wrap;">
+        <svg viewBox="0 0 170 170" style="width:155px; height:155px; flex-shrink:0;">${paths}</svg>
+        <div style="display:flex; flex-direction:column; gap:5px; text-align:left;">${legend}</div>
+      </div>`;
     }
 
     // "Futbol – 48, Basketbol – 35, ..." gibi metin içi grafik verilerini otomatik SVG çubuk grafiğe çevirir
@@ -1156,7 +1207,7 @@
           .replace(/\son\w+\s*=\s*(['"]).*?\1/gi, '');
         visualBlock = `<div style="margin:12px 0; padding:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; text-align:center; overflow-x:auto;">${safeSvg}</div>`;
       } else {
-        visualBlock = buildAutoBarChartSvg(rawQ);
+        visualBlock = buildAutoPieChartSvg(rawQ) || buildAutoBarChartSvg(rawQ);
       }
       document.getElementById('q-text').innerHTML = formatMathNotation(formattedQ) + visualBlock;
 

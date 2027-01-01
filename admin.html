@@ -881,7 +881,9 @@ Soruları **Sinan Kuzucu / Özdebir tarzında**, gerçek LGS'nin bir tık üstü
 - Sadece doğrudan bilgi sorma; okuduğunu anlama, mantık-muhakeme ve günlük yaşam kurgusu kullan.
 - Çeldirici şıklar güçlü ve gerçekçi olsun.
 - Maddeli veya birden fazla metin içeren sorularda (I. metin / II. metin, I. / II. / III., 1. / 2. / 3.) her maddeyi ve soru kökü cümlesini ("Bu iki parçada...", "Buna göre..." vb.) MUTLAKA ayrı paragrafta yaz (aralarında \n\n kullan).
-- Soru metninde KESİNLİKLE <br> veya HTML etiketi kullanma; satır sonları için sadece \n kullan. Tablo içeren sorularda her satırı ayrı \n satırında "|" ile ayırarak yaz.
+- Soru metninde KESİNLİKLE <br> veya HTML etiketi kullanma; satır sonları için sadece \n kullan.
+- Karekök ve matematik sembolleri için LaTeX (\(\sqrt{50}\)) KULLANMA; doğrudan Unicode kullan (√50, π, °, ×, ÷).
+- Tablo içeren sorularda her satırı ayrı \n satırında "|" ile ayırarak yaz. Grafik, şekil veya çizim gerektiren sorularda (ör. çubuk grafik, üçgen, basınç düzeneği) soru nesnesine isteğe bağlı temiz bir inline SVG içeren "gorselSvg" alanı ekleyebilirsin.
 - ${scopeRule}
 
 AÇIKLAMA ("aciklama") ALANI ÇOK ÖNEMLİDİR — ÖĞRENCİ YANLIŞ YAPTIĞINDA KONUYU ÖĞRENMELİDİR:
@@ -1175,7 +1177,8 @@ Yanıtını SADECE aşağıdaki JSON nesnesi formatında ver, başka hiçbir aç
               soru: q.soru,
               secenekler: q.secenekler,
               dogruCevap: q.dogruCevap,
-              aciklama: q.aciklama || ""
+              aciklama: q.aciklama || "",
+              gorselSvg: q.gorselSvg || ""
             }));
             allNew.push(...prepared);
             remaining -= take;
@@ -1917,7 +1920,8 @@ ${truncated}`;
               soru: q.soru,
               secenekler: q.secenekler,
               dogruCevap: q.dogruCevap,
-              aciklama: q.aciklama || ""
+              aciklama: q.aciklama || "",
+              gorselSvg: q.gorselSvg || ""
             }));
             allNew.push(...prepared);
             remaining -= take;

@@ -742,12 +742,68 @@
     let selectedStatus = "TÜMÜ";
     let currentIndex = 0;
 
-    // Üslü ifadelerdeki ^ işaretini (ör: 2^5, (-3)^4, 10^-2) gerçek üs (2⁵) görünümüne çevirir
+    // Üslü ifadeler (^), LaTeX karekök (\(\sqrt{50}\)), kesir ve sembolleri okunaklı matematik görünümüne çevirir
     function formatMathNotation(str) {
       return String(str || '')
-        // Parantezli veya sayılı/harfli taban ve üs: 2^5, 2^-3, 2^(x+1), a^2
+        // \( ... \) ve $ ... $ gibi LaTeX sarmalayıcılarını temizle
+        .replace(/\\\((.*?)\\\)/g, '$1')
+        .replace(/\\\[(.*?)\\\]/g, '$1')
+        // Karekök: \sqrt{50} veya \sqrt50 -> √50
+        .replace(/\\sqrt\s*\{([^}]+)\}/g, '√$1')
+        .replace(/\\sqrt\s*(\d+|[a-zA-Z])/g, '√$1')
+        // Kesir: \frac{a}{b} -> a/b
+        .replace(/\\frac\s*\{([^}]+)\}\s*\{([^}]+)\}/g, '($1 / $2)')
+        // İşlem sembolleri
+        .replace(/\\times/g, '×')
+        .replace(/\\cdot/g, '·')
+        .replace(/\\div/g, '÷')
+        .replace(/\\pi/g, 'π')
+        .replace(/\\degree|\^\\circ/g, '°')
+        // Parantezli veya sayılı/harfli üs: 2^5, 2^-3, 2^(x+1), a^2
         .replace(/\^\(([^)]+)\)/g, '<sup>$1</sup>')
         .replace(/\^(-?\d+|[a-zA-Z])/g, '<sup>$1</sup>');
+    }
+
+    // "Futbol – 48, Basketbol – 35, ..." gibi metin içi grafik verilerini otomatik SVG çubuk grafiğe çevirir
+    function buildAutoBarChartSvg(text) {
+      if (!/grafik/i.test(text)) return '';
+      const regex = /([A-ZÇĞİÖŞÜa-zçğıöşü][A-ZÇĞİÖŞÜa-zçğıöşü\s]{1,20})\s*[–—:-]\s*(\d+(?:[.,]\d+)?)/g;
+      const items = [];
+      let m;
+      while ((m = regex.exec(text)) !== null) {
+        const label = m[1].trim().replace(/^(?:ve|ile|sayıları|oranları)\s+/i, '');
+        const val = parseFloat(m[2].replace(',', '.'));
+        if (label && !isNaN(val) && val > 0 && label.length <= 18 && !/soru|sınıf/i.test(label)) {
+          items.push({ label, val });
+        }
+      }
+      if (items.length < 3 || items.length > 8) return '';
+      const maxVal = Math.max(...items.map(x => x.val));
+      const w = 320, h = 190, padL = 32, padB = 34, padT = 22, padR = 12;
+      const chartW = w - padL - padR;
+      const chartH = h - padT - padB;
+      const barGap = 10;
+      const barW = Math.max(18, (chartW - barGap * (items.length - 1)) / items.length);
+      const colors = ['#2563eb', '#7c3aed', '#0d9488', '#ea580c', '#16a34a', '#db2777', '#0284c7', '#d97706'];
+
+      let bars = '';
+      items.forEach((it, idx) => {
+        const bh = Math.max(4, (it.val / maxVal) * chartH);
+        const x = padL + idx * (barW + barGap);
+        const y = padT + chartH - bh;
+        const shortLbl = it.label.length > 9 ? it.label.slice(0, 8) + '.' : it.label;
+        bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${colors[idx % colors.length]}" />`;
+        bars += `<text x="${(x + barW / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${it.val}</text>`;
+        bars += `<text x="${(x + barW / 2).toFixed(1)}" y="${(h - 14).toFixed(1)}" text-anchor="middle" font-size="10" fill="#475569">${shortLbl}</text>`;
+      });
+
+      return `<div style="margin:12px 0; padding:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; text-align:center;">
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%; max-width:360px; height:auto; display:block; margin:0 auto;">
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + chartH}" stroke="#94a3b8" stroke-width="1.5"/>
+          <line x1="${padL}" y1="${padT + chartH}" x2="${w - padR}" y2="${padT + chartH}" stroke="#94a3b8" stroke-width="1.5"/>
+          ${bars}
+        </svg>
+      </div>`;
     }
 
     function getDersLabel(q) {
@@ -1092,7 +1148,17 @@
         .replace(/(^|\n)((?:I{1,3}|IV|V)\.\s*(?:[Mm]etin\s*:)?)/g, '$1<strong>$2</strong>')
         .replace(/\n{3,}/g, '\n\n')
         .replace(/\n/g, '<br>');
-      document.getElementById('q-text').innerHTML = formatMathNotation(formattedQ);
+      let visualBlock = '';
+      if (q.gorselSvg && typeof q.gorselSvg === 'string' && q.gorselSvg.includes('<svg')) {
+        // Basit XSS güvenliği: script ve on* niteliklerini temizle
+        const safeSvg = q.gorselSvg
+          .replace(/<script[\s\S]*?<\/script>/gi, '')
+          .replace(/\son\w+\s*=\s*(['"]).*?\1/gi, '');
+        visualBlock = `<div style="margin:12px 0; padding:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; text-align:center; overflow-x:auto;">${safeSvg}</div>`;
+      } else {
+        visualBlock = buildAutoBarChartSvg(rawQ);
+      }
+      document.getElementById('q-text').innerHTML = formatMathNotation(formattedQ) + visualBlock;
 
       const imgEl = document.getElementById('q-img');
       if (q.gorsel) {
